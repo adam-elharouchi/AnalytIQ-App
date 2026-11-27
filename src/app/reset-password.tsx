@@ -11,6 +11,7 @@ import { AuthLayout } from '@/components/AuthLayout';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
+import { TextLink } from '@/components/TextLink';
 import { messageFor } from '@/lib/errors';
 
 const MIN_PASSWORD = 8;
@@ -43,7 +44,10 @@ export default function ResetPassword() {
   }
 
   return (
-    <AuthLayout windowTitle="new_password" tagline={email ? String(email) : undefined}>
+    <AuthLayout
+      windowTitle="new_password"
+      tagline={email ? String(email) : undefined}
+      footer={done ? undefined : <TextLink label="Back to sign in" onPress={() => router.replace('/sign-in')} />}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? (
         <>
