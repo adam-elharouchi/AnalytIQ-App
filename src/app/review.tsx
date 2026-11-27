@@ -4,8 +4,19 @@
  */
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -37,6 +48,17 @@ export default function Review() {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
+  // The Ask box is the last thing on the screen, so the keyboard would cover
+  // it. The screen shrinks above the keyboard, and once the keyboard is up
+  // (or an answer arrives) the scroll moves to the box. It is the only text
+  // field here, so any keyboard on this screen is for it.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const showAsk = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 250);
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', showAsk);
+    return () => sub.remove();
+  }, []);
+
   return (
     <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
       <View style={styles.top}>
@@ -49,7 +71,12 @@ export default function Review() {
         <Text style={styles.count}>{state.total ? `${Math.min(state.reviewed + 1, state.total)}/${state.total}` : ''}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive">
         {message ? <Notice tone={status === 'error' ? 'error' : 'info'}>{message}</Notice> : null}
 
         {status === 'loading' ? (
@@ -133,7 +160,7 @@ export default function Review() {
                   ))}
                 </View>
                 {/* Keyed to the card: a new card starts a new conversation. */}
-                {!offline ? <AskCard key={`${card.id}:${state.index}`} cardId={card.id} pageNo={card.page_no} /> : null}
+                {!offline ? <AskCard key={`${card.id}:${state.index}`} cardId={card.id} pageNo={card.page_no} onActive={showAsk} /> : null}
               </>
             ) : (
               <View style={styles.revealButton}>
@@ -142,13 +169,15 @@ export default function Review() {
             )}
           </>
         ) : null}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.bg },
+  grow: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[2] },
   close: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.surface, overflow: 'hidden' },

@@ -35,15 +35,26 @@ export type MakingView =
   | { phase: 'made'; cards: number };
 
 /**
- * `cardsNow` is the deck's card count. A finished job with zero cards is a
- * failure the student should see, not a silent empty deck.
+ * How many polls a finished job that says it made cards may show none before
+ * the screen gives up. One is enough against the server's own read order
+ * (D-062 there); this covers an older server, or a replica a moment behind.
  */
-export function makingView(gen: Generation, cardsNow: number): MakingView {
+export const LATE_CARD_POLLS = 3;
+
+/**
+ * `cardsNow` is the deck's card count. A finished job with zero cards is a
+ * failure the student should see, not a silent empty deck — unless the job
+ * says it made some, in which case they are on their way: keep waiting for
+ * up to LATE_CARD_POLLS polls. `emptyPolls` is how many polls already saw
+ * the job done with no cards.
+ */
+export function makingView(gen: Generation, cardsNow: number, emptyPolls = LATE_CARD_POLLS): MakingView {
   if (!gen || gen.status === 'queued' || gen.status === 'running') return { phase: 'making' };
   if (gen.status === 'failed') {
     return { phase: 'failed', reason: gen.error || "Couldn't make cards from these pages. Try again." };
   }
   if (cardsNow === 0) {
+    if ((gen.items_generated ?? 0) > 0 && emptyPolls < LATE_CARD_POLLS) return { phase: 'making' };
     return {
       phase: 'failed',
       reason: "No cards came out of these pages — they may have too little text. Check the text and try again.",

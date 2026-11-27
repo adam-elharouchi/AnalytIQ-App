@@ -31,6 +31,8 @@ export default function Check() {
   const [title, setTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Polls that saw the job done but no cards yet (see LATE_CARD_POLLS).
+  const emptyPolls = useRef(0);
   // Each page editor registers a "save if changed" here, so Make cards never
   // generates from text the student corrected but forgot to save.
   const flushers = useRef(new Map<string, () => Promise<void>>());
@@ -60,7 +62,9 @@ export default function Check() {
   const pollMaking = useCallback(async () => {
     try {
       const deck = await calls.deck(id);
-      const view = makingView(deck.generation, deck.cards.length);
+      const doneButEmpty = deck.generation?.status === 'done' && deck.cards.length === 0;
+      const view = makingView(deck.generation, deck.cards.length, emptyPolls.current);
+      if (doneButEmpty) emptyPolls.current += 1;
       setStage({ kind: 'making', view });
       if (view.phase !== 'making') stop();
     } catch {
@@ -91,6 +95,7 @@ export default function Check() {
     try {
       await Promise.all([...flushers.current.values()].map((f) => f()));
       await calls.generate(id);
+      emptyPolls.current = 0;
       setStage({ kind: 'making', view: { phase: 'making' } });
       stop();
       timer.current = setInterval(pollMaking, POLL_MS);

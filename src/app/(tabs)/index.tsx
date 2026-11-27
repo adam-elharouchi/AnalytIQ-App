@@ -1,15 +1,15 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { Flame } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
-import { studentApi, type Home as HomeData } from '@/api/student';
+import { studentApi } from '@/api/student';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
-import { messageFor } from '@/lib/errors';
+import { useHome } from '@/home/useHome';
 import { color, radius, size, space, weight } from '@/theme/tokens';
 
 /** A rough guide for the time line, not a measurement: ~20 s a card. */
@@ -18,18 +18,8 @@ const SECONDS_PER_CARD = 20;
 export default function Home() {
   const calls = useMemo(() => studentApi(api), []);
   const tabBar = useBottomTabBarHeight();
-  const [data, setData] = useState<HomeData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, load } = useHome(calls, useIsFocused());
   const [refreshing, setRefreshing] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await calls.home());
-      setError(null);
-    } catch (e) {
-      setError(messageFor(e));
-    }
-  }, [calls]);
 
   // Back from a review session, the count should already be lower.
   useFocusEffect(
