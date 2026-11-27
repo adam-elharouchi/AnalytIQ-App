@@ -34,6 +34,24 @@ export type ReviewCard = {
 /** 1 Again · 2 Hard · 3 Good · 4 Easy (the API's FSRS ratings). */
 export type Rating = 1 | 2 | 3 | 4;
 
+export type SourcePage = {
+  id: string;
+  page_no: number;
+  has_image: boolean;
+  extracted_text: string | null;
+  user_edited: boolean;
+  confidence: number | null;
+  needs_review: boolean;
+};
+
+export type Source = { id: string; title: string | null; status: string; page_count: number; pages: SourcePage[] };
+
+export type Deck = {
+  source: { id: string; title: string | null; status: string; page_count: number };
+  cards: { id: string; front: string; back: string; page_no: number | null }[];
+  generation: { status: string; items_generated: number | null; error: string | null } | null;
+};
+
 const API = '/api/v1/student';
 
 export function studentApi(client: ApiClient) {
@@ -41,6 +59,21 @@ export function studentApi(client: ApiClient) {
     home: () => client.request<Home>(`${API}/home`),
     reviewQueue: (limit = 100) =>
       client.request<{ cards: ReviewCard[]; due_total: number }>(`${API}/review/queue?limit=${limit}`),
+    sourceStatus: (id: string) =>
+      client.request<import('@/scan/progress').SourceStatus>(`${API}/sources/${encodeURIComponent(id)}/status`),
+    source: (id: string) => client.request<Source>(`${API}/sources/${encodeURIComponent(id)}`),
+    /** Safe to repeat: it sets the text, it does not add to it. */
+    savePageText: (pageId: string, text: string) =>
+      client.request(`${API}/pages/${encodeURIComponent(pageId)}/text`, {
+        method: 'PUT',
+        body: { extracted_text: text },
+        retry: true,
+      }),
+    retryReading: (id: string) => client.request(`${API}/sources/${encodeURIComponent(id)}/extract`, { body: {} }),
+    /** Idempotent server-side (a second tap returns the job in flight). */
+    generate: (id: string) =>
+      client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(id)}/generate`, { body: {} }),
+    deck: (id: string) => client.request<Deck>(`${API}/sources/${encodeURIComponent(id)}/deck`),
     /** A short-lived signed URL for a page photo (media token, then the URL). */
     pageImageUrl: async (pageId: string) => {
       const { token } = await client.request<{ token: string }>(

@@ -61,6 +61,18 @@ function RootNavigator() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="review" options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="camera" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen
+          name="check/[sourceId]"
+          options={{
+            headerShown: true,
+            title: 'Your scan',
+            headerBackTitle: 'Back',
+            headerStyle: { backgroundColor: color.bg },
+            headerTintColor: color.text,
+            headerShadowVisible: false,
+          }}
+        />
         <Stack.Screen
           name="page/[id]"
           options={{
