@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { api } from '@/api';
 import { APP_VERSION } from '@/api/config';
+import { studentApi } from '@/api/student';
 import { useSession } from '@/auth/session';
 import { Button } from '@/components/Button';
+import { flushPending } from '@/review/offline';
+import { offlineStore } from '@/review/sqliteStore';
 import { color, radius, size, space } from '@/theme/tokens';
 
 /**
@@ -23,7 +27,13 @@ export default function SettingsScreen() {
         style: 'destructive',
         onPress: async () => {
           setBusy(true);
-          // The root layout's guard swaps to the sign-in screens.
+          // Send any ratings made offline while this account is still signed
+          // in, then wipe the cards from the phone so the next person to sign
+          // in never sees them. The root layout then swaps to sign-in.
+          const store = offlineStore();
+          const calls = studentApi(api);
+          await flushPending(store, (id, r) => calls.review(id, r)).catch(() => undefined);
+          await store.clear().catch(() => undefined);
           await signOut();
         },
       },

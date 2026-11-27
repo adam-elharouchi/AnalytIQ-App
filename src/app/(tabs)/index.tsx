@@ -1,14 +1,176 @@
-import { useSession } from '@/auth/session';
-import { ComingSoon } from '@/components/ComingSoon';
+import { router, useFocusEffect } from 'expo-router';
+import { useBottomTabBarHeight } from 'expo-router/js-tabs';
+import { Flame } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { api } from '@/api';
+import { studentApi, type Home as HomeData } from '@/api/student';
+import { Button } from '@/components/Button';
+import { Notice } from '@/components/Notice';
+import { Window } from '@/components/Window';
+import { messageFor } from '@/lib/errors';
+import { color, radius, size, space, weight } from '@/theme/tokens';
+
+/** A rough guide for the time line, not a measurement: ~20 s a card. */
+const SECONDS_PER_CARD = 20;
 
 export default function Home() {
-  const { user } = useSession();
-  const first = user?.name?.split(' ')[0];
+  const calls = useMemo(() => studentApi(api), []);
+  const tabBar = useBottomTabBarHeight();
+  const [data, setData] = useState<HomeData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await calls.home());
+      setError(null);
+    } catch (e) {
+      setError(messageFor(e));
+    }
+  }, [calls]);
+
+  // Back from a review session, the count should already be lower.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  const due = data?.due_today ?? 0;
+  const minutes = Math.max(1, Math.round((due * SECONDS_PER_CARD) / 60));
+
   return (
-    <ComingSoon
-      title="due_today"
-      heading={first ? `You're signed in, ${first}.` : "You're signed in."}
-      body="Today's review lands here in the next build: the cards that are due, and how long they'll take."
-    />
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={[styles.content, { paddingBottom: tabBar + space[5] }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.text2} />}>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+
+      <Window title="due_today" style={styles.block} testID="due-window">
+        <View style={styles.dueBody}>
+          <View style={styles.dueRow}>
+            <Text style={styles.dueCount} testID="due-count">
+              {data ? due : '–'}
+            </Text>
+            <Text style={styles.dueLabel}>{due === 1 ? 'card due' : 'cards due'}</Text>
+            {data && data.streak_days > 0 ? (
+              <View style={styles.streak} accessibilityLabel={`${data.streak_days} day streak`}>
+                <Flame color={color.warning} size={16} strokeWidth={2} />
+                <Text style={styles.streakText}>{data.streak_days}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.meta}>
+            {!data
+              ? 'Loading…'
+              : due
+                ? `About ${minutes} minute${minutes === 1 ? '' : 's'} · ${data.reviewed_today} of ${data.daily_goal} reviewed today`
+                : data.reviewed_today
+                  ? `All caught up — ${data.reviewed_today} reviewed today.`
+                  : 'Nothing due. Scan a page to make some cards.'}
+          </Text>
+          <Button
+            label="Start review"
+            onPress={() => router.push('/review')}
+            disabled={!data || !due}
+            testID="start-review"
+          />
+        </View>
+      </Window>
+
+      <View style={styles.block}>
+        <Button variant="secondary" label="Scan new pages" onPress={() => router.push('/scan')} testID="scan-new" />
+      </View>
+
+      {data?.recent_sources.length ? (
+        <>
+          <Text style={styles.section}>Recent scans</Text>
+          <View style={styles.list}>
+            {data.recent_sources.map((s, i) => (
+              <View key={s.id} style={[styles.row, i < data.recent_sources.length - 1 && styles.rowBorder]}>
+                <View style={styles.thumb} />
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {s.title || 'Untitled scan'}
+                  </Text>
+                  <Text style={styles.rowMeta}>
+                    {s.page_count} page{s.page_count === 1 ? '' : 's'} · {statusLabel(s.status)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </ScrollView>
   );
 }
+
+/** The API's source statuses, in words. */
+function statusLabel(status: string): string {
+  switch (status) {
+    case 'ready':
+      return 'ready';
+    case 'extracting':
+      return 'reading pages…';
+    case 'generating':
+      return 'making cards…';
+    case 'failed':
+      return 'needs attention';
+    default:
+      return status.replace(/_/g, ' ');
+  }
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.bg },
+  content: { padding: space[5] },
+  block: { marginBottom: space[4] },
+  dueBody: { padding: space[4], paddingTop: space[5] },
+  dueRow: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
+  dueCount: { color: color.text, fontSize: 44, fontWeight: weight.heavy, letterSpacing: -1.2 },
+  dueLabel: { color: color.text2, fontSize: size.base, flex: 1 },
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'center',
+    paddingHorizontal: space[2],
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: color.surface,
+  },
+  streakText: { color: color.text, fontSize: size.sm, fontWeight: weight.semibold },
+  meta: { color: color.text2, fontSize: size.sm, marginTop: 4, marginBottom: space[4], lineHeight: 20 },
+  section: {
+    color: color.text2,
+    fontSize: 13,
+    fontWeight: weight.semibold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginTop: space[4],
+    marginBottom: space[2],
+  },
+  list: { backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: color.border },
+  thumb: {
+    width: 40,
+    height: 50,
+    borderRadius: radius.sm,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  rowText: { flex: 1 },
+  rowTitle: { color: color.text, fontSize: size.base, fontWeight: weight.semibold },
+  rowMeta: { color: color.text2, fontSize: 13, marginTop: 2 },
+});

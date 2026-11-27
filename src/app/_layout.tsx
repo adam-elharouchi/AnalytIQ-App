@@ -60,6 +60,16 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="review" options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
+        <Stack.Screen
+          name="page/[id]"
+          options={{
+            presentation: 'modal',
+            headerShown: true,
+            headerStyle: { backgroundColor: color.surface },
+            headerTintColor: color.text,
+          }}
+        />
         <Stack.Screen
           name="settings"
           options={{
