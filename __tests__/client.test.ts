@@ -235,3 +235,23 @@ describe('a connection that drops before any answer', () => {
     expect(current()?.access).toBe('new-access');
   });
 });
+
+describe('the two kinds of 429', () => {
+  // The server uses 429 for a burst of requests and for a daily limit.
+  // Showing "too many tries" for a daily limit would hide the real reason.
+  const { messageFor } = jest.requireActual('@/lib/errors') as typeof import('@/lib/errors');
+
+  it("shows a daily limit's own sentence", async () => {
+    const { store } = memoryStore();
+    const f = fakeFetch(() => json(429, { error: 'That would be 35 pages today, over your daily limit of 30.', scope: 'daily', limit: 30 }));
+    const err = await client(f.impl, store).request('/x', { body: {} }).catch((e) => e);
+    expect(messageFor(err)).toBe('That would be 35 pages today, over your daily limit of 30.');
+  });
+
+  it('turns a bare rate limit into words a student understands', async () => {
+    const { store } = memoryStore();
+    const f = fakeFetch(() => json(429, { error: '10 per 1 minute' }));
+    const err = await client(f.impl, store).request('/x', { body: {} }).catch((e) => e);
+    expect(messageFor(err)).toBe('Too many tries in a row. Wait a few minutes, then try again.');
+  });
+});

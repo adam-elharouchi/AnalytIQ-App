@@ -13,13 +13,15 @@ import { color, elevation, font, radius, space } from '@/theme/tokens';
 type Props = {
   title: string;
   children: ReactNode;
+  /** Replaces the three dots, e.g. the round IQ badge on the Ask window. */
+  badge?: ReactNode;
   /** A window holding a form trades some glass for legibility. */
   solid?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
-export function Window({ title, children, solid, style, testID }: Props) {
+export function Window({ title, children, badge, solid, style, testID }: Props) {
   // Android blur needs a BlurTargetView wrapping whatever sits behind, which
   // a floating window cannot know about. A near-opaque fill reads the same
   // on navy, so Android gets that instead of a half-working blur.
@@ -34,9 +36,13 @@ export function Window({ title, children, solid, style, testID }: Props) {
       ]}>
       {useBlur ? <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} /> : null}
       <View style={styles.bar}>
-        <View style={[styles.dot, { backgroundColor: color.dotRed }]} />
-        <View style={[styles.dot, { backgroundColor: color.dotYellow }]} />
-        <View style={[styles.dot, { backgroundColor: color.dotGreen }]} />
+        {badge ?? (
+          <>
+            <View style={[styles.dot, { backgroundColor: color.dotRed }]} />
+            <View style={[styles.dot, { backgroundColor: color.dotYellow }]} />
+            <View style={[styles.dot, { backgroundColor: color.dotGreen }]} />
+          </>
+        )}
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>

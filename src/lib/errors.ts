@@ -7,7 +7,10 @@ import { ApiError } from '@/api/client';
  */
 export function messageFor(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 429) return 'Too many tries in a row. Wait a few minutes, then try again.';
+    // A daily limit's 429 carries a scope and a sentence written for the
+    // student ("That's your 30 questions for today…"): show it. Only the bare
+    // rate limiter's 429 ("10 per 1 minute") gets the generic wording.
+    if (e.status === 429 && !e.code) return 'Too many tries in a row. Wait a few minutes, then try again.';
     return e.message;
   }
   return 'Something went wrong. Please try again.';
