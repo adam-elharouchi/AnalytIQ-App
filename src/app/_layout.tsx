@@ -1,18 +1,79 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { api } from '@/api';
+import { SessionProvider, useSession } from '@/auth/session';
+import { secureTokenStore } from '@/auth/tokenStore';
+import { UpdateRequiredScreen } from '@/components/UpdateRequiredScreen';
+import { color } from '@/theme/tokens';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+// Navy everywhere, so no white flashes between screens.
+const theme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: color.brandText,
+    background: color.bg,
+    card: color.surface,
+    text: color.text,
+    border: color.border,
+  },
+};
+
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }}>
+      <SafeAreaProvider>
+        <ThemeProvider value={theme}>
+          <SessionProvider client={api} store={secureTokenStore}>
+            <StatusBar style="light" />
+            <RootNavigator />
+          </SessionProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function RootNavigator() {
+  const { status, updateRequired } = useSession();
+
+  useEffect(() => {
+    if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
+  }, [status]);
+
+  // The splash screen stays up while the Keychain is read.
+  if (status === 'loading') return null;
+  if (updateRequired) return <UpdateRequiredScreen storeUrl={updateRequired.storeUrl} />;
+
+  const signedIn = status === 'signedIn';
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="settings"
+          options={{
+            presentation: 'modal',
+            headerShown: true,
+            title: 'Settings',
+            headerStyle: { backgroundColor: color.surface },
+            headerTintColor: color.text,
+          }}
+        />
+      </Stack.Protected>
+      {/* Reachable signed in or out: they arrive from a tapped email link. */}
+      <Stack.Screen name="signin-link" />
+      <Stack.Screen name="reset-password" />
+    </Stack>
   );
 }

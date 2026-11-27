@@ -1,56 +1,87 @@
-# Welcome to your Expo app 👋
+# AnalytIQ — the app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The iOS and Android app for AnalytIQ. Students photograph slides and
+notes and get flashcards, practice questions and step-by-step solutions,
+each traced back to the page it came from.
 
-## Get started
+Expo (SDK 58) + React Native + TypeScript, with Expo Router.
 
-1. Install dependencies
+The server is **[adam-elharouchi/AnalytIQ](https://github.com/adam-elharouchi/AnalytIQ)**,
+a Flask API. This repository holds no server code. The two meet only at
+`/api/v1`, and the API repo's `tests/integration/test_native_client_contract.py`
+guards that seam from the server side.
 
-   ```bash
-   npm install
-   ```
+| | |
+|---|---|
+| Bundle ID / package | `com.myanalytiq.app` (D-057, cannot change after release) |
+| Design | `docs/APP_DESIGN.md` + `docs/design/app_mockup.html` in the API repo (D-056) |
+| Plan | `docs/NATIVE_APP_PLAN.md` in the API repo: N2 is this build |
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Running it
 
 ```bash
-npm run reset-project
+npm install
+npx expo run:ios          # builds a development app into the iPhone Simulator
+npx expo start            # afterwards, just the JS bundler
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+The app talks to production (`https://myanalytiq.com`) unless
+`EXPO_PUBLIC_API_URL` is set. Copy `.env.example` to `.env` to point it
+at a local Flask.
 
-### Other setup steps
+`ios/` and `android/` are generated (Continuous Native Generation) and
+not committed. Change native behaviour in `app.json`, never by hand.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Checks: the same three CI runs
 
-## Learn more
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+`npm run check` runs all three.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Where things are
 
-## Join the community
+```
+src/app/            screens — every file is a route (Expo Router)
+  _layout.tsx       providers; signed-in vs signed-out guard; update gate
+  (auth)/           sign-in, sign-up, forgot-password
+  (tabs)/           Home · Scan · Solve · Decks (placeholders until N3/N4)
+  signin-link.tsx   where a tapped magic link lands
+  reset-password.tsx
+  +native-intent.tsx  rewrites /reset-password.html → /reset-password
+src/api/            the one API client: version header, bearer token, refresh, 426
+src/auth/           Keychain token store, session context, typed auth calls
+src/components/     Window (the signature), Button, TextField, FloatingWindows…
+src/theme/tokens.ts every colour, size and duration; nothing else holds a raw value
+__tests__/          Jest (jest-expo)
+```
 
-Join our community of developers creating universal apps.
+## Rules this code keeps
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Tokens live in the Keychain / Keystore** (`expo-secure-store`,
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`), never AsyncStorage.
+- **Every request carries `X-AnalytIQ-App-Version`.** A 426 from the
+  server shows the update screen and nothing else (D-051).
+- **A session ends only on a definite "no".** A refused refresh token
+  (401/403) signs the student out. A 5xx or a dropped connection does
+  not.
+- **One refresh at a time.** The server rotates refresh tokens, so
+  spending one twice would sign the student out.
+- **Brand blue `#2569f4` is for fills only.** As text it fails WCAG AA
+  on navy, so text and icons use `brandText` (`#5b8cff`).
+
+## Email links open the app — once two server settings exist
+
+The app is ready: `associatedDomains` and the Android `intentFilters` are
+in `app.json`. The server serves `/.well-known/apple-app-site-association`
+and `assetlinks.json` (D-053), but they return 404 until Render has:
+
+- `APPLE_TEAM_ID` (from the Apple Developer account) and
+  `IOS_BUNDLE_ID=com.myanalytiq.app`
+- `ANDROID_PACKAGE_NAME=com.myanalytiq.app` and
+  `ANDROID_SHA256_CERT_FINGERPRINTS` (from the Play signing key)
+
+Until then, links open in the browser, as they do today.
