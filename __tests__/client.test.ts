@@ -173,3 +173,65 @@ describe('failures a student sees', () => {
     await expect(client(f.impl, store).request('/x')).rejects.toMatchObject({ status: 0, message: NETWORK_MESSAGE });
   });
 });
+
+describe('a connection that drops before any answer', () => {
+  // iOS fails a request at once on a reused connection that died while idle
+  // ("The network connection was lost", -1005). Seen in the Simulator.
+  const dropsOnce = (then: () => Response) => {
+    let n = 0;
+    return fakeFetch(() => {
+      n += 1;
+      if (n === 1) throw new TypeError('Network request failed');
+      return then();
+    });
+  };
+
+  it('is retried once for a GET, and the student never sees it', async () => {
+    const { store } = memoryStore();
+    const f = dropsOnce(() => json(200, { items: [] }));
+    await expect(client(f.impl, store).request('/api/v1/student/sources')).resolves.toEqual({ items: [] });
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('is retried for a POST that is safe to repeat', async () => {
+    const { store } = memoryStore(null);
+    const f = dropsOnce(() => json(200, { ok: true }));
+    await client(f.impl, store).request('/api/users/signin', { body: {}, auth: false, retry: true });
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('is not retried for a POST by default: it might create something twice', async () => {
+    const { store } = memoryStore(null);
+    const f = dropsOnce(() => json(200, {}));
+    await expect(
+      client(f.impl, store).request('/api/users/signup', { body: {}, auth: false }),
+    ).rejects.toMatchObject({ status: 0 });
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('gives up after the one retry', async () => {
+    const { store } = memoryStore();
+    const f = fakeFetch(() => {
+      throw new TypeError('Network request failed');
+    });
+    await expect(client(f.impl, store).request('/a')).rejects.toMatchObject({ message: NETWORK_MESSAGE });
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('is retried while renewing the session too', async () => {
+    const { store, current } = memoryStore();
+    let refreshCalls = 0;
+    const f = fakeFetch((url, init) => {
+      if (url.endsWith('/api/users/refresh')) {
+        refreshCalls += 1;
+        if (refreshCalls === 1) throw new TypeError('Network request failed');
+        return json(200, { token: 'new-access', refresh_token: 'new-refresh' });
+      }
+      const auth = (init.headers as Record<string, string>).Authorization;
+      return auth === 'Bearer new-access' ? json(200, {}) : json(401, {});
+    });
+    await client(f.impl, store).request('/a');
+    expect(refreshCalls).toBe(2);
+    expect(current()?.access).toBe('new-access');
+  });
+});

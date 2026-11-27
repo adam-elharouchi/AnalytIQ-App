@@ -44,6 +44,13 @@ export type RequestOptions = {
   body?: unknown;
   /** false for sign-in, sign-up and the other doors you use before a session exists. */
   auth?: boolean;
+  /**
+   * Try once more if the connection drops before any answer arrives.
+   * Defaults to true for GET and false otherwise: repeating a POST is only
+   * safe when doing it twice changes nothing (sign-in, refresh). Sign-up, a
+   * magic-link request or consuming a single-use link must not be repeated.
+   */
+  retry?: boolean;
 };
 
 export const NETWORK_MESSAGE = "Can't reach AnalytIQ. Check your connection and try again.";
@@ -64,14 +71,20 @@ export function createApiClient(opts: ClientOptions) {
     };
     if (o.body !== undefined) headers['Content-Type'] = 'application/json';
     if (access) headers.Authorization = `Bearer ${access}`;
-    try {
-      return await doFetch(`${opts.baseUrl}${path}`, {
-        method: o.method ?? (o.body === undefined ? 'GET' : 'POST'),
-        headers,
-        body: o.body === undefined ? undefined : JSON.stringify(o.body),
-      });
-    } catch {
-      throw new ApiError(NETWORK_MESSAGE, 0, 'network');
+    const method = o.method ?? (o.body === undefined ? 'GET' : 'POST');
+    const init = { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) };
+    // iOS reuses idle connections, and one that died while idle (a VPN, a
+    // sleeping radio, an HTTP/3 keep-alive timeout) fails at once with
+    // "The network connection was lost" (-1005). iOS does not retry a POST
+    // itself. Found in the Simulator on 2026-11-27: a sign-in ~70 s after
+    // the last request failed this way while the server was healthy.
+    const attempts = (o.retry ?? method === 'GET') ? 2 : 1;
+    for (let i = 1; ; i++) {
+      try {
+        return await doFetch(`${opts.baseUrl}${path}`, init);
+      } catch {
+        if (i >= attempts) throw new ApiError(NETWORK_MESSAGE, 0, 'network');
+      }
     }
   }
 
@@ -89,7 +102,7 @@ export function createApiClient(opts: ClientOptions) {
       refreshing = (async () => {
         const current = await opts.store.getTokens();
         if (!current) return null;
-        const res = await send('/api/users/refresh', { body: { refresh_token: current.refresh } }, null);
+        const res = await send('/api/users/refresh', { body: { refresh_token: current.refresh }, retry: true }, null);
         if (!res.ok) {
           // Only a definite "no" ends the session. A 5xx or a dropped
           // connection is not the student's fault and must not sign them out.

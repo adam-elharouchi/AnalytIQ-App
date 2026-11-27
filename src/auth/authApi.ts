@@ -27,10 +27,12 @@ export function toSession(r: SessionResponse): { user: StoredUser; tokens: Token
 }
 
 export function authApi(client: ApiClient) {
-  const post = <T>(path: string, body: unknown) => client.request<T>(path, { body, auth: false });
+  const post = <T>(path: string, body: unknown, retry = false) =>
+    client.request<T>(path, { body, auth: false, retry });
   return {
     signIn: (email: string, password: string) =>
-      post<SessionResponse>('/api/users/signin', { email, password }),
+      // Signing in twice just issues a second session: safe to repeat.
+      post<SessionResponse>('/api/users/signin', { email, password }, true),
     signUp: (name: string, email: string, password: string) =>
       post<SessionResponse>('/api/users/signup', { name, email, password }),
     requestMagicLink: (email: string) =>
