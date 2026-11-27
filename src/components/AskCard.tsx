@@ -17,7 +17,11 @@ import { color, size, space, weight } from '@/theme/tokens';
 
 import { Window } from './Window';
 
-export function AskCard({ cardId, pageNo }: { cardId: string; pageNo: number | null }) {
+/**
+ * `onActive` fires when the student starts typing and when an answer
+ * arrives, so the screen can scroll the box into view above the keyboard.
+ */
+export function AskCard({ cardId, pageNo, onActive }: { cardId: string; pageNo: number | null; onActive?: () => void }) {
   const calls = useMemo(() => studentApi(api), []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -42,6 +46,7 @@ export function AskCard({ cardId, pageNo }: { cardId: string; pageNo: number | n
         { role: 'assistant', text: res.answer, citation: res.citation, fromPage: res.from_page },
       ]);
       setLeft(res.questions_left_today);
+      onActive?.();
     } catch (e) {
       // Give the question back so nothing typed is lost.
       setTurns((t) => t.slice(0, -1));
@@ -100,6 +105,7 @@ export function AskCard({ cardId, pageNo }: { cardId: string; pageNo: number | n
             multiline
             style={styles.input}
             accessibilityLabel="Your question about this card"
+            onFocus={onActive}
             testID="ask-input"
           />
           <Pressable

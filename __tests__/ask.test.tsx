@@ -56,6 +56,18 @@ describe('asking about a card', () => {
     expect(mockAsk).toHaveBeenCalledWith('c-1', "Why isn't it f′·g′?", []);
   });
 
+  it('tells the screen when typing starts and when an answer lands, so it can scroll above the keyboard', async () => {
+    mockAsk.mockResolvedValue({ answer: 'Because.', citation: null, from_page: false, questions_left_today: 29 });
+    const onActive = jest.fn();
+    await render(<AskCard cardId="c-1" pageNo={12} onActive={onActive} />);
+    await fireEvent(screen.getByTestId('ask-input'), 'focus');
+    expect(onActive).toHaveBeenCalledTimes(1);
+    await fireEvent.changeText(screen.getByTestId('ask-input'), 'Why?');
+    await fireEvent.press(screen.getByTestId('ask-send'));
+    await waitFor(() => expect(screen.getByText('Because.')).toBeTruthy());
+    expect(onActive).toHaveBeenCalledTimes(2);
+  });
+
   it('labels an answer the server could not trace to the page', async () => {
     mockAsk.mockResolvedValue({ answer: 'In general…', citation: null, from_page: false, questions_left_today: 29 });
     await askThis('Why?');

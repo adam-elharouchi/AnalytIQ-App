@@ -1,7 +1,7 @@
 import { createApiClient } from '@/api/client';
 import type { TokenStore } from '@/auth/tokenStore';
 import { draft } from '@/scan/draft';
-import { makingView, readingView } from '@/scan/progress';
+import { LATE_CARD_POLLS, makingView, readingView } from '@/scan/progress';
 import { MAX_PAGES, toHex, uploadScan, type UploadDeps } from '@/scan/upload';
 
 const store: TokenStore = {
@@ -149,6 +149,14 @@ describe('what the card-making screen shows', () => {
     expect(makingView({ status: 'done', items_generated: 9, error: null }, 7)).toEqual({ phase: 'made', cards: 7 });
   });
   it('treats a finished job with no cards as something to fix, not an empty deck', () => {
-    expect(makingView({ status: 'done', items_generated: 0, error: null }, 0).phase).toBe('failed');
+    expect(makingView({ status: 'done', items_generated: 0, error: null }, 0, 0).phase).toBe('failed');
+  });
+  it('keeps waiting when the job says it made cards the deck does not show yet (the production bug)', () => {
+    const done = { status: 'done', items_generated: 3, error: null };
+    expect(makingView(done, 0, 0).phase).toBe('making');
+    expect(makingView(done, 0, LATE_CARD_POLLS - 1).phase).toBe('making');
+  });
+  it('gives up after a few polls, rather than waiting forever for cards that never appear', () => {
+    expect(makingView({ status: 'done', items_generated: 3, error: null }, 0, LATE_CARD_POLLS).phase).toBe('failed');
   });
 });
