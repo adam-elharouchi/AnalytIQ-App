@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
 import { studentApi, type Rating } from '@/api/student';
+import { AskCard } from '@/components/AskCard';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
@@ -28,7 +29,7 @@ const RATINGS: { rating: Rating; label: string; key: 'again' | 'hard' | 'good' |
 export default function Review() {
   const calls = useMemo(() => studentApi(api), []);
   const store = useMemo(() => offlineStore(), []);
-  const { state, status, message, busy, rate, reload } = useReview(calls, store);
+  const { state, status, message, busy, offline, rate, reload } = useReview(calls, store);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const card = current(state);
   // Keyed to the card, so the next card always starts hidden.
@@ -131,6 +132,8 @@ export default function Review() {
                     </Pressable>
                   ))}
                 </View>
+                {/* Keyed to the card: a new card starts a new conversation. */}
+                {!offline ? <AskCard key={`${card.id}:${state.index}`} cardId={card.id} pageNo={card.page_no} /> : null}
               </>
             ) : (
               <View style={styles.revealButton}>

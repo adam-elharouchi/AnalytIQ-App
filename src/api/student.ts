@@ -52,6 +52,13 @@ export type Deck = {
   generation: { status: string; items_generated: number | null; error: string | null } | null;
 };
 
+export type AskAnswer = {
+  answer: string;
+  citation: { page_no: number | null; quote: string } | null;
+  from_page: boolean;
+  questions_left_today: number;
+};
+
 const API = '/api/v1/student';
 
 export function studentApi(client: ApiClient) {
@@ -74,6 +81,15 @@ export function studentApi(client: ApiClient) {
     generate: (id: string) =>
       client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(id)}/generate`, { body: {} }),
     deck: (id: string) => client.request<Deck>(`${API}/sources/${encodeURIComponent(id)}/deck`),
+    /**
+     * One question about one card (D-058). Never retried automatically: each
+     * attempt is a paid AI call and counts against the daily limit.
+     */
+    ask: (cardId: string, question: string, history: { role: 'user' | 'assistant'; text: string }[]) =>
+      client.request<AskAnswer>(`${API}/cards/${encodeURIComponent(cardId)}/ask`, {
+        body: { question, history },
+        retry: false,
+      }),
     /** A short-lived signed URL for a page photo (media token, then the URL). */
     pageImageUrl: async (pageId: string) => {
       const { token } = await client.request<{ token: string }>(

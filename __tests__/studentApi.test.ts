@@ -1,0 +1,39 @@
+/**
+ * Requests that cost money or change state must not be repeated by the
+ * client's automatic retry: a question is a paid AI call counted against a
+ * daily limit, and a review reschedules the card each time it arrives.
+ */
+import { createApiClient } from '@/api/client';
+import { studentApi } from '@/api/student';
+import type { TokenStore } from '@/auth/tokenStore';
+
+const store: TokenStore = {
+  getTokens: async () => ({ access: 'a', refresh: 'r' }),
+  setTokens: async () => undefined,
+  getUser: async () => null,
+  setUser: async () => undefined,
+  clear: async () => undefined,
+};
+
+function attemptsAfterOneDrop(run: (api: ReturnType<typeof studentApi>) => Promise<unknown>) {
+  let n = 0;
+  const fetchImpl = (async () => {
+    n += 1;
+    if (n === 1) throw new TypeError('Network request failed');
+    return { ok: true, status: 200, json: async () => ({}) } as Response;
+  }) as unknown as typeof fetch;
+  const api = studentApi(createApiClient({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'ios', store, fetchImpl }));
+  return run(api).then(
+    () => n,
+    () => n,
+  );
+}
+
+it.each([
+  ['ask a question', (a: ReturnType<typeof studentApi>) => a.ask('c-1', 'Why?', []), 1],
+  ['rate a card', (a: ReturnType<typeof studentApi>) => a.review('c-1', 3), 1],
+  ['load the home screen (GET)', (a: ReturnType<typeof studentApi>) => a.home(), 2],
+  ['save corrected page text (idempotent PUT)', (a: ReturnType<typeof studentApi>) => a.savePageText('p-1', 'x'), 2],
+])('%s', async (_name, run, expected) => {
+  expect(await attemptsAfterOneDrop(run)).toBe(expected);
+});

@@ -149,7 +149,10 @@ export function createApiClient(opts: ClientOptions) {
     }
     if (!res.ok) {
       const message = typeof data.error === 'string' && data.error ? data.error : GENERIC_MESSAGE;
-      throw new ApiError(message, res.status, typeof data.code === 'string' ? data.code : undefined);
+      // A daily-limit 429 names its `scope` (daily, questions, grading); a
+      // rate-limit 429 does not. Keep it so the two can be told apart.
+      const code = typeof data.code === 'string' ? data.code : typeof data.scope === 'string' ? data.scope : undefined;
+      throw new ApiError(message, res.status, code);
     }
     return data as T;
   }
