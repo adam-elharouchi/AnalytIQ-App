@@ -46,10 +46,55 @@ export type SourcePage = {
 
 export type Source = { id: string; title: string | null; status: string; page_count: number; pages: SourcePage[] };
 
+/** One scan in the Decks list (GET /sources). */
+export type SourceSummary = {
+  id: string;
+  title: string | null;
+  /** 'page' for slides and notes, 'problem' for a photo sent to Solve. */
+  mode: string;
+  kind: string;
+  status: string;
+  page_count: number;
+  course: { id: string; name: string } | null;
+  created_at: string | null;
+  cards: number;
+  exercises: number;
+  solutions: number;
+};
+
+export type DeckCard = {
+  id: string;
+  type: string;
+  front: string;
+  back: string;
+  source_quote?: string | null;
+  /** 'active' or 'suspended'; deleted cards are not returned. */
+  status?: string;
+  user_edited?: boolean;
+  page_no: number | null;
+};
+
+export type DeckExercise = {
+  id: string;
+  type: 'mcq' | 'numeric' | 'short' | string;
+  prompt: string;
+  options: string[] | null;
+  source_quote: string | null;
+  status: string;
+  page_no: number | null;
+};
+
 export type Deck = {
   source: { id: string; title: string | null; status: string; page_count: number };
-  cards: { id: string; front: string; back: string; page_no: number | null }[];
-  generation: { status: string; items_generated: number | null; error: string | null } | null;
+  cards: DeckCard[];
+  exercises?: DeckExercise[];
+  generation: {
+    status: string;
+    items_generated: number | null;
+    items_rejected?: number | null;
+    rejected_samples?: { kind?: string; reason?: string; quote?: string; detail?: string }[];
+    error: string | null;
+  } | null;
 };
 
 export type AskAnswer = {
@@ -81,6 +126,20 @@ export function studentApi(client: ApiClient) {
     generate: (id: string) =>
       client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(id)}/generate`, { body: {} }),
     deck: (id: string) => client.request<Deck>(`${API}/sources/${encodeURIComponent(id)}/deck`),
+    sources: () => client.request<{ sources: SourceSummary[] }>(`${API}/sources`),
+    /** Sets the given fields, so a repeat lands the same: safe to retry. */
+    updateCard: (cardId: string, fields: { front?: string; back?: string; status?: 'active' | 'suspended' }) =>
+      client.request<DeckCard>(`${API}/cards/${encodeURIComponent(cardId)}`, {
+        method: 'PUT',
+        body: fields,
+        retry: true,
+      }),
+    /** A soft delete; a repeat finds the card already deleted. */
+    deleteCard: (cardId: string) =>
+      client.request<{ success: boolean }>(`${API}/cards/${encodeURIComponent(cardId)}`, {
+        method: 'DELETE',
+        retry: true,
+      }),
     /**
      * One question about one card (D-058). Never retried automatically: each
      * attempt is a paid AI call and counts against the daily limit.
