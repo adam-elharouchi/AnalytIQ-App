@@ -3,6 +3,8 @@
  * never stored: the server keeps nothing either (D-058). Only the last few
  * turns go back to the server, for context.
  */
+import { mathText } from '@/lib/mathText';
+
 export type Citation = { page_no: number | null; quote: string };
 
 export type Turn =
@@ -28,5 +30,5 @@ export function questionError(raw: string): string | null {
 
 /** '↳ p.12, "differentiate each factor in turn"' — the citation line under an answer. */
 export function citationLine(c: Citation): string {
-  return `↳ ${c.page_no ? `p.${c.page_no}, ` : ''}“${c.quote}”`;
+  return `↳ ${c.page_no ? `p.${c.page_no}, ` : ''}“${mathText(c.quote)}”`;
 }

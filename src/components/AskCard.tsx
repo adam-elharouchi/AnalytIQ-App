@@ -13,6 +13,7 @@ import { ApiError } from '@/api/client';
 import { studentApi } from '@/api/student';
 import { citationLine, historyForRequest, MAX_QUESTION_CHARS, questionError, type Turn } from '@/ask/conversation';
 import { messageFor } from '@/lib/errors';
+import { mathText } from '@/lib/mathText';
 import { color, size, space, weight } from '@/theme/tokens';
 
 import { Window } from './Window';
@@ -78,7 +79,7 @@ export function AskCard({ cardId, pageNo, onActive }: { cardId: string; pageNo: 
             </Text>
           ) : (
             <View key={i} style={[styles.msg, styles.ai]}>
-              <Text style={styles.aiText}>{t.text}</Text>
+              <Text style={styles.aiText}>{mathText(t.text)}</Text>
               {t.citation ? (
                 <Text style={styles.cite}>{citationLine(t.citation)}</Text>
               ) : (

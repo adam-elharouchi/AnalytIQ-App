@@ -68,6 +68,22 @@ describe('asking about a card', () => {
     expect(onActive).toHaveBeenCalledTimes(2);
   });
 
+  it('shows maths in the answer and citation as symbols, but sends history back as written', async () => {
+    mockAsk.mockResolvedValue({
+      answer: "Use $f'(x) \\cdot g(x)$ first.",
+      citation: { page_no: 1, quote: "is NOT $f'(x) \\cdot g'(x)$" },
+      from_page: true,
+      questions_left_today: 29,
+    });
+    await askThis('Why?');
+    await waitFor(() => expect(screen.getByText('Use f′\u2060(x) · g(x) first.')).toBeTruthy());
+    expect(screen.getByText('↳ p.1, “is NOT f′\u2060(x) · g′\u2060(x)”')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('ask-input'), 'And then?');
+    await fireEvent.press(screen.getByTestId('ask-send'));
+    const history = mockAsk.mock.calls[1][2];
+    expect(history[1].text).toBe("Use $f'(x) \\cdot g(x)$ first.");
+  });
+
   it('labels an answer the server could not trace to the page', async () => {
     mockAsk.mockResolvedValue({ answer: 'In general…', citation: null, from_page: false, questions_left_today: 29 });
     await askThis('Why?');

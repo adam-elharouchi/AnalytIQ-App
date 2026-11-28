@@ -25,6 +25,7 @@ import { AskCard } from '@/components/AskCard';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
+import { mathText } from '@/lib/mathText';
 import { cardTitle, current, humanInterval, progress } from '@/review/session';
 import { offlineStore } from '@/review/sqliteStore';
 import { useReview } from '@/review/useReview';
@@ -111,16 +112,16 @@ export default function Review() {
               testID="card">
               <Window title={cardTitle(card)} solid>
                 <View style={styles.cardBody}>
-                  <Text style={styles.front}>{card.front}</Text>
+                  <Text style={styles.front}>{mathText(card.front)}</Text>
                   {revealed ? (
                     <>
                       <View style={styles.rule} />
-                      <Text style={styles.back}>{card.back}</Text>
+                      <Text style={styles.back}>{mathText(card.back)}</Text>
                       {card.source_quote ? (
                         <>
                           <Text style={styles.fromLabel}>From your slide{card.page_no ? `, page ${card.page_no}` : ''}</Text>
                           <View style={styles.quote}>
-                            <Text style={styles.quoteText}>“{card.source_quote}”</Text>
+                            <Text style={styles.quoteText}>“{mathText(card.source_quote)}”</Text>
                           </View>
                           {card.source_page_id ? (
                             <Pressable
