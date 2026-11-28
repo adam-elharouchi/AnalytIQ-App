@@ -2,15 +2,17 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { Flame } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
 import { studentApi } from '@/api/student';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
+import { mathText } from '@/lib/mathText';
 import { useHome } from '@/home/useHome';
-import { color, radius, size, space, weight } from '@/theme/tokens';
+import { useUnmarked } from '@/practice/useUnmarked';
+import { color, radius, size, space, touch, weight } from '@/theme/tokens';
 
 /** A rough guide for the time line, not a measurement: ~20 s a card. */
 const SECONDS_PER_CARD = 20;
@@ -19,18 +21,21 @@ export default function Home() {
   const calls = useMemo(() => studentApi(api), []);
   const tabBar = useBottomTabBarHeight();
   const { data, error, load } = useHome(calls, useIsFocused());
+  const unmarked = useUnmarked(calls);
+  const loadUnmarked = unmarked.load;
   const [refreshing, setRefreshing] = useState(false);
 
   // Back from a review session, the count should already be lower.
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      loadUnmarked();
+    }, [load, loadUnmarked]),
   );
 
   async function refresh() {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), loadUnmarked()]);
     setRefreshing(false);
   }
 
@@ -79,6 +84,46 @@ export default function Home() {
       <View style={styles.block}>
         <Button variant="secondary" label="Scan new pages" onPress={() => router.push('/scan')} testID="scan-new" />
       </View>
+
+      {unmarked.attempts.length ? (
+        <>
+          <Text style={styles.section}>Answers to mark</Text>
+          <View style={styles.list} testID="unmarked">
+            {unmarked.attempts.map((a, i) => {
+              const outcome = unmarked.outcomes[a.id];
+              return (
+                <View key={a.id} style={[styles.markRow, i < unmarked.attempts.length - 1 && styles.rowBorder]}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>
+                    {mathText(a.prompt)}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={2}>
+                    You wrote: {a.answer}
+                  </Text>
+                  {outcome?.kind === 'marked' ? (
+                    <Text style={styles.markDone} testID={`marked-${a.id}`}>
+                      {outcome.label}
+                      {outcome.feedback ? ` — ${outcome.feedback}` : ''}
+                    </Text>
+                  ) : (
+                    <>
+                      {outcome?.kind === 'error' ? <Text style={styles.markError}>{outcome.message}</Text> : null}
+                      <Pressable
+                        onPress={() => unmarked.mark(a.id)}
+                        disabled={!!unmarked.marking}
+                        accessibilityRole="button"
+                        accessibilityLabel="Mark this answer"
+                        testID={`mark-${a.id}`}
+                        style={({ pressed }) => [styles.markButton, pressed && styles.markPressed, !!unmarked.marking && styles.dim]}>
+                        <Text style={styles.markText}>{unmarked.marking === a.id ? 'Marking…' : 'Mark it now'}</Text>
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
 
       {data?.recent_sources.length ? (
         <>
@@ -160,6 +205,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.border,
   },
+  markRow: { padding: space[4], gap: 4 },
+  markButton: {
+    alignSelf: 'flex-start',
+    minHeight: touch.min,
+    justifyContent: 'center',
+    paddingHorizontal: space[4],
+    marginTop: space[2],
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.borderStrong,
+  },
+  markPressed: { backgroundColor: color.card },
+  markText: { color: color.text, fontSize: size.sm, fontWeight: weight.semibold },
+  markDone: { color: color.text, fontSize: size.sm, lineHeight: 20, marginTop: space[2] },
+  markError: { color: color.danger, fontSize: 13, lineHeight: 19, marginTop: space[2] },
+  dim: { opacity: 0.5 },
   rowText: { flex: 1 },
   rowTitle: { color: color.text, fontSize: size.base, fontWeight: weight.semibold },
   rowMeta: { color: color.text2, fontSize: 13, marginTop: 2 },

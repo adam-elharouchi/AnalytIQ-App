@@ -97,6 +97,46 @@ export type Deck = {
   } | null;
 };
 
+/** A question to practise. The answer is not sent until one is submitted. */
+export type PracticeExercise = {
+  id: string;
+  type: 'mcq' | 'numeric' | 'short' | string;
+  prompt: string;
+  options: string[] | null;
+  source_quote: string | null;
+  page_no: number | null;
+  page_id: string | null;
+};
+
+/** One rubric point of a short answer, and the student's words that earned it. */
+export type Criterion = {
+  point: string;
+  met: boolean;
+  evidence?: string | null;
+  claimed_without_evidence?: boolean;
+  note?: string | null;
+};
+
+export type AttemptResult = {
+  attempt_id: string;
+  exercise_id: string;
+  /** 0–1, or null when the answer was saved but not marked. */
+  score: number | null;
+  correct: boolean | null;
+  graded_by: 'code' | 'ai' | null;
+  feedback: string | null;
+  criteria: Criterion[];
+  /** Saved but not marked: the daily marking limit, or the model was down. */
+  pending: boolean;
+  correct_answer: string | null;
+  explanation: string | null;
+  limit_reached?: boolean;
+};
+
+export type MarkResult = Omit<AttemptResult, 'exercise_id' | 'pending' | 'correct_answer' | 'limit_reached'>;
+
+export type UnmarkedAttempt = { id: string; answer: string; created_at: string | null; prompt: string };
+
 export type AskAnswer = {
   answer: string;
   citation: { page_no: number | null; quote: string } | null;
@@ -126,6 +166,23 @@ export function studentApi(client: ApiClient) {
     generate: (id: string) =>
       client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(id)}/generate`, { body: {} }),
     deck: (id: string) => client.request<Deck>(`${API}/sources/${encodeURIComponent(id)}/deck`),
+    practice: (sourceId: string, limit = 50) =>
+      client.request<{ exercises: PracticeExercise[] }>(
+        `${API}/practice?source_id=${encodeURIComponent(sourceId)}&limit=${limit}`,
+      ),
+    /**
+     * Never retried automatically: each one records an attempt, and a short
+     * answer is a paid AI call counted against the daily marking limit.
+     */
+    attempt: (exerciseId: string, answer: string) =>
+      client.request<AttemptResult>(`${API}/exercises/${encodeURIComponent(exerciseId)}/attempt`, {
+        body: { answer },
+        retry: false,
+      }),
+    unmarkedAttempts: () => client.request<{ attempts: UnmarkedAttempt[] }>(`${API}/attempts/unmarked`),
+    /** A paid AI call against the daily limit: never retried automatically. */
+    markAttempt: (attemptId: string) =>
+      client.request<MarkResult>(`${API}/attempts/${encodeURIComponent(attemptId)}/mark`, { body: {}, retry: false }),
     sources: () => client.request<{ sources: SourceSummary[] }>(`${API}/sources`),
     /** Sets the given fields, so a repeat lands the same: safe to retry. */
     updateCard: (cardId: string, fields: { front?: string; back?: string; status?: 'active' | 'suspended' }) =>

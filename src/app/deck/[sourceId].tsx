@@ -158,6 +158,14 @@ export default function DeckScreen() {
                 disabled={!active}
                 testID="deck-review"
               />
+              {deck.exercises?.length ? (
+                <Button
+                  variant="secondary"
+                  label={`Practise ${deck.exercises.length} question${deck.exercises.length === 1 ? '' : 's'}`}
+                  onPress={() => router.push({ pathname: '/practice/[sourceId]', params: { sourceId: id } })}
+                  testID="deck-practice"
+                />
+              ) : null}
             </View>
           </Window>
 

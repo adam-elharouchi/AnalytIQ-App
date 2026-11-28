@@ -85,6 +85,17 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="practice/[sourceId]"
+          options={{
+            headerShown: true,
+            title: 'Practice',
+            headerBackTitle: 'Deck',
+            headerStyle: { backgroundColor: color.bg },
+            headerTintColor: color.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="page/[id]"
           options={{
             presentation: 'modal',
