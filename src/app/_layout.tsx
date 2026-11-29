@@ -119,6 +119,16 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="delete-account"
+          options={{
+            presentation: 'modal',
+            headerShown: true,
+            title: 'Delete account',
+            headerStyle: { backgroundColor: color.surface },
+            headerTintColor: color.text,
+          }}
+        />
+        <Stack.Screen
           name="settings"
           options={{
             presentation: 'modal',
