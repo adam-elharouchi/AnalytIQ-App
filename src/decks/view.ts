@@ -12,6 +12,11 @@ const IN_PROGRESS = new Set(['extracting', 'generating', 'solving']);
  * stuck since an outage stays "Reading…" for good (production had four after
  * the queue broke, D-060); without this the list would re-check every few
  * seconds for as long as it is open.
+ *
+ * Timed from when the status last changed, not from when the scan was made:
+ * an old scan retried today is live work. Timed from creation, the retried
+ * scans never refreshed and read "Making cards…" after the cards were made
+ * (found retrying the four stuck scans, D-068).
  */
 export const LIVE_FOR_MS = 30 * 60 * 1000;
 
@@ -19,7 +24,8 @@ export const LIVE_FOR_MS = 30 * 60 * 1000;
 export function anyInProgress(sources: SourceSummary[] | null, now = Date.now()): boolean {
   return !!sources?.some((s) => {
     if (!IN_PROGRESS.has(s.status)) return false;
-    const started = s.created_at ? Date.parse(s.created_at) : NaN;
+    const since = s.updated_at ?? s.created_at;
+    const started = since ? Date.parse(since) : NaN;
     return Number.isNaN(started) || now - started < LIVE_FOR_MS;
   });
 }

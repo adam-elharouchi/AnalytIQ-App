@@ -57,6 +57,8 @@ export type SourceSummary = {
   page_count: number;
   course: { id: string; name: string } | null;
   created_at: string | null;
+  /** When the status last changed (a retry counts); older servers omit it. */
+  updated_at?: string | null;
   cards: number;
   exercises: number;
   solutions: number;

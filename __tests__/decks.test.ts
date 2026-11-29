@@ -57,6 +57,11 @@ describe('the line under a scan', () => {
     expect(anyInProgress([src(), src({ status: 'generating' })], now)).toBe(true);
     expect(anyInProgress([src(), src({ status: 'failed' })], now)).toBe(false);
   });
+  it('keeps checking an old scan retried just now (it read "Making cards…" after the cards were made)', () => {
+    const now = Date.parse('2026-11-29T03:55:00Z');
+    const retried = src({ status: 'generating', created_at: '2026-11-27T22:41:00Z', updated_at: '2026-11-29T03:54:00Z' });
+    expect(anyInProgress([retried], now)).toBe(true);
+  });
   it('stops checking on a scan stuck for longer than any real one takes (the four left by the outage)', () => {
     const now = Date.parse('2026-11-28T10:00:00Z') + LIVE_FOR_MS + 1;
     expect(anyInProgress([src({ status: 'extracting' })], now)).toBe(false);
