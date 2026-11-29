@@ -94,6 +94,7 @@ export type Deck = {
     items_rejected?: number | null;
     rejected_samples?: { kind?: string; reason?: string; quote?: string; detail?: string }[];
     error: string | null;
+    stalled?: boolean;
   } | null;
 };
 
@@ -140,6 +141,8 @@ export type UnmarkedAttempt = { id: string; answer: string; created_at: string |
 export type SolveStatus = {
   status: 'none' | 'queued' | 'running' | 'done' | 'failed' | string;
   error: string | null;
+  /** Queued so long it never reached a worker; Try again starts a new one. */
+  stalled?: boolean;
   solution_id: string | null;
   verified: boolean | null;
   steps_verified: number | null;

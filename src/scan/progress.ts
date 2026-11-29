@@ -6,8 +6,18 @@ export type SourceStatus = {
   source_status: string;
   pages_total: number;
   pages_extracted: number;
-  job: { status: string; error: string | null } | null;
+  /** `stalled`: queued so long it never reached a worker (older servers omit it). */
+  job: { status: string; error: string | null; stalled?: boolean } | null;
 };
+
+/**
+ * Said when a job never reached a worker. The server's retry writes such a
+ * job off and starts a new one (D-060 there), so Try again is the fix. Four
+ * production scans sat at "Reading…" for good after the queue outage,
+ * because nothing told the app (D-067).
+ */
+export const STALLED_READING = "Reading never started — it got stuck on our side. Your photos are safe; try again.";
+export const STALLED_MAKING = "Making cards never started — it got stuck on our side. Your pages are safe; try again.";
 
 export type ReadingView =
   | { phase: 'reading'; done: number; total: number }
@@ -15,6 +25,7 @@ export type ReadingView =
   | { phase: 'read' };
 
 export function readingView(s: SourceStatus): ReadingView {
+  if (s.job?.stalled) return { phase: 'failed', reason: STALLED_READING };
   if (s.source_status === 'failed' || s.job?.status === 'failed') {
     return {
       phase: 'failed',
@@ -27,7 +38,7 @@ export function readingView(s: SourceStatus): ReadingView {
   return { phase: 'reading', done: s.pages_extracted, total: s.pages_total };
 }
 
-export type Generation = { status: string; items_generated: number | null; error: string | null } | null;
+export type Generation = { status: string; items_generated: number | null; error: string | null; stalled?: boolean } | null;
 
 export type MakingView =
   | { phase: 'making' }
@@ -49,6 +60,7 @@ export const LATE_CARD_POLLS = 3;
  * the job done with no cards.
  */
 export function makingView(gen: Generation, cardsNow: number, emptyPolls = LATE_CARD_POLLS): MakingView {
+  if (gen?.stalled) return { phase: 'failed', reason: STALLED_MAKING };
   if (!gen || gen.status === 'queued' || gen.status === 'running') return { phase: 'making' };
   if (gen.status === 'failed') {
     return { phase: 'failed', reason: gen.error || "Couldn't make cards from these pages. Try again." };

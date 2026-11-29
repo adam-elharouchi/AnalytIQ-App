@@ -72,6 +72,10 @@ describe('what the deck screen shows', () => {
     const d = deck({ generation: { status: 'failed', items_generated: 0, error: 'The page was blank.' } });
     expect(deckView(d)).toEqual({ phase: 'failed', reason: 'The page was blank.' });
   });
+  it('offers Try again on the deck when card-making never started, instead of "Writing your cards" for good', () => {
+    const d = deck({ source: { ...deck().source, status: 'generating' }, generation: { status: 'queued', items_generated: null, error: null, stalled: true } });
+    expect(deckView(d).phase).toBe('failed');
+  });
   it('offers to make cards from read pages with nothing made yet', () => {
     expect(deckView(deck()).phase).toBe('empty');
   });
