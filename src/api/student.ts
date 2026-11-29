@@ -46,10 +46,131 @@ export type SourcePage = {
 
 export type Source = { id: string; title: string | null; status: string; page_count: number; pages: SourcePage[] };
 
+/** One scan in the Decks list (GET /sources). */
+export type SourceSummary = {
+  id: string;
+  title: string | null;
+  /** 'page' for slides and notes, 'problem' for a photo sent to Solve. */
+  mode: string;
+  kind: string;
+  status: string;
+  page_count: number;
+  course: { id: string; name: string } | null;
+  created_at: string | null;
+  cards: number;
+  exercises: number;
+  solutions: number;
+};
+
+export type DeckCard = {
+  id: string;
+  type: string;
+  front: string;
+  back: string;
+  source_quote?: string | null;
+  /** 'active' or 'suspended'; deleted cards are not returned. */
+  status?: string;
+  user_edited?: boolean;
+  page_no: number | null;
+};
+
+export type DeckExercise = {
+  id: string;
+  type: 'mcq' | 'numeric' | 'short' | string;
+  prompt: string;
+  options: string[] | null;
+  source_quote: string | null;
+  status: string;
+  page_no: number | null;
+};
+
 export type Deck = {
   source: { id: string; title: string | null; status: string; page_count: number };
-  cards: { id: string; front: string; back: string; page_no: number | null }[];
-  generation: { status: string; items_generated: number | null; error: string | null } | null;
+  cards: DeckCard[];
+  exercises?: DeckExercise[];
+  generation: {
+    status: string;
+    items_generated: number | null;
+    items_rejected?: number | null;
+    rejected_samples?: { kind?: string; reason?: string; quote?: string; detail?: string }[];
+    error: string | null;
+  } | null;
+};
+
+/** A question to practise. The answer is not sent until one is submitted. */
+export type PracticeExercise = {
+  id: string;
+  type: 'mcq' | 'numeric' | 'short' | string;
+  prompt: string;
+  options: string[] | null;
+  source_quote: string | null;
+  page_no: number | null;
+  page_id: string | null;
+};
+
+/** One rubric point of a short answer, and the student's words that earned it. */
+export type Criterion = {
+  point: string;
+  met: boolean;
+  evidence?: string | null;
+  claimed_without_evidence?: boolean;
+  note?: string | null;
+};
+
+export type AttemptResult = {
+  attempt_id: string;
+  exercise_id: string;
+  /** 0–1, or null when the answer was saved but not marked. */
+  score: number | null;
+  correct: boolean | null;
+  graded_by: 'code' | 'ai' | null;
+  feedback: string | null;
+  criteria: Criterion[];
+  /** Saved but not marked: the daily marking limit, or the model was down. */
+  pending: boolean;
+  correct_answer: string | null;
+  explanation: string | null;
+  limit_reached?: boolean;
+};
+
+export type MarkResult = Omit<AttemptResult, 'exercise_id' | 'pending' | 'correct_answer' | 'limit_reached'>;
+
+export type UnmarkedAttempt = { id: string; answer: string; created_at: string | null; prompt: string };
+
+export type SolveStatus = {
+  status: 'none' | 'queued' | 'running' | 'done' | 'failed' | string;
+  error: string | null;
+  solution_id: string | null;
+  verified: boolean | null;
+  steps_verified: number | null;
+  steps_total: number | null;
+};
+
+/** One step: the model's words and expression; the result is SymPy's. */
+export type SolutionStep = {
+  explain: string;
+  expression: string | null;
+  result: string | null;
+  latex: string | null;
+  verified: boolean;
+  reason?: string | null;
+};
+
+export type Solution = {
+  id: string;
+  source_id: string;
+  problem: string | null;
+  steps: SolutionStep[];
+  /** Computed by SymPy, not read from the model. */
+  computed_answer: string | null;
+  /** What the model said the answer was; shown only when it disagreed. */
+  ai_answer: string | null;
+  verified: boolean;
+  mismatch: boolean;
+  steps_total: number;
+  steps_verified: number;
+  unverified_reason: string | null;
+  created_at: string | null;
 };
 
 export type AskAnswer = {
@@ -81,6 +202,44 @@ export function studentApi(client: ApiClient) {
     generate: (id: string) =>
       client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(id)}/generate`, { body: {} }),
     deck: (id: string) => client.request<Deck>(`${API}/sources/${encodeURIComponent(id)}/deck`),
+    practice: (sourceId: string, limit = 50) =>
+      client.request<{ exercises: PracticeExercise[] }>(
+        `${API}/practice?source_id=${encodeURIComponent(sourceId)}&limit=${limit}`,
+      ),
+    /**
+     * Never retried automatically: each one records an attempt, and a short
+     * answer is a paid AI call counted against the daily marking limit.
+     */
+    attempt: (exerciseId: string, answer: string) =>
+      client.request<AttemptResult>(`${API}/exercises/${encodeURIComponent(exerciseId)}/attempt`, {
+        body: { answer },
+        retry: false,
+      }),
+    unmarkedAttempts: () => client.request<{ attempts: UnmarkedAttempt[] }>(`${API}/attempts/unmarked`),
+    /** A paid AI call against the daily limit: never retried automatically. */
+    markAttempt: (attemptId: string) =>
+      client.request<MarkResult>(`${API}/attempts/${encodeURIComponent(attemptId)}/mark`, { body: {}, retry: false }),
+    solveStatus: (sourceId: string) =>
+      client.request<SolveStatus>(`${API}/sources/${encodeURIComponent(sourceId)}/solve/status`),
+    /** Joins a solve already running instead of paying twice; not retried, so a 429 reads as itself. */
+    startSolve: (sourceId: string) =>
+      client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(sourceId)}/solve`, { body: {} }),
+    solution: (id: string) => client.request<Solution>(`${API}/solutions/${encodeURIComponent(id)}`),
+    solutions: (limit = 10) => client.request<{ solutions: Solution[] }>(`${API}/solutions?limit=${limit}`),
+    sources: () => client.request<{ sources: SourceSummary[] }>(`${API}/sources`),
+    /** Sets the given fields, so a repeat lands the same: safe to retry. */
+    updateCard: (cardId: string, fields: { front?: string; back?: string; status?: 'active' | 'suspended' }) =>
+      client.request<DeckCard>(`${API}/cards/${encodeURIComponent(cardId)}`, {
+        method: 'PUT',
+        body: fields,
+        retry: true,
+      }),
+    /** A soft delete; a repeat finds the card already deleted. */
+    deleteCard: (cardId: string) =>
+      client.request<{ success: boolean }>(`${API}/cards/${encodeURIComponent(cardId)}`, {
+        method: 'DELETE',
+        retry: true,
+      }),
     /**
      * One question about one card (D-058). Never retried automatically: each
      * attempt is a paid AI call and counts against the daily limit.

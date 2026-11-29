@@ -74,6 +74,39 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="deck/[sourceId]"
+          options={{
+            headerShown: true,
+            title: 'Deck',
+            headerBackTitle: 'Decks',
+            headerStyle: { backgroundColor: color.bg },
+            headerTintColor: color.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="practice/[sourceId]"
+          options={{
+            headerShown: true,
+            title: 'Practice',
+            headerBackTitle: 'Deck',
+            headerStyle: { backgroundColor: color.bg },
+            headerTintColor: color.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="problem/[sourceId]"
+          options={{
+            headerShown: true,
+            title: 'Solution',
+            headerBackTitle: 'Back',
+            headerStyle: { backgroundColor: color.bg },
+            headerTintColor: color.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="page/[id]"
           options={{
             presentation: 'modal',

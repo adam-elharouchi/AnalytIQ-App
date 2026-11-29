@@ -37,3 +37,20 @@ it.each([
 ])('%s', async (_name, run, expected) => {
   expect(await attemptsAfterOneDrop(run)).toBe(expected);
 });
+
+it.each([
+  ['load the Decks list (GET)', (a: ReturnType<typeof studentApi>) => a.sources(), 2],
+  ['edit a card (sets fields, safe to repeat)', (a: ReturnType<typeof studentApi>) => a.updateCard('c-1', { front: 'x' }), 2],
+  ['delete a card (soft, safe to repeat)', (a: ReturnType<typeof studentApi>) => a.deleteCard('c-1'), 2],
+])('%s', async (_name, run, expected) => {
+  expect(await attemptsAfterOneDrop(run)).toBe(expected);
+});
+
+it.each([
+  ['answer a practice question (records an attempt, may be a paid marking)', (a: ReturnType<typeof studentApi>) => a.attempt('e-1', '42'), 1],
+  ['mark a saved answer (paid marking)', (a: ReturnType<typeof studentApi>) => a.markAttempt('t-1'), 1],
+  ['load practice questions (GET)', (a: ReturnType<typeof studentApi>) => a.practice('s-1'), 2],
+  ['load answers to mark (GET)', (a: ReturnType<typeof studentApi>) => a.unmarkedAttempts(), 2],
+])('%s', async (_name, run, expected) => {
+  expect(await attemptsAfterOneDrop(run)).toBe(expected);
+});
