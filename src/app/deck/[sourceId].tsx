@@ -13,6 +13,8 @@ import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
 import { deckView, droppedLine } from '@/decks/view';
 import { messageFor } from '@/lib/errors';
+import { offlineCache } from '@/offline/cache';
+import { OFFLINE_NOTE, withOfflineFallback } from '@/offline/fallback';
 import { mathText } from '@/lib/mathText';
 import { color, font, radius, size, space, touch, weight } from '@/theme/tokens';
 
@@ -29,14 +31,16 @@ export default function DeckScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showDropped, setShowDropped] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [offline, setOffline] = useState(false);
   const latest = useRef(0);
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const next = await calls.deck(id);
+      const next = await withOfflineFallback(`deck:${id}`, () => calls.deck(id), offlineCache);
       if (mine === latest.current) {
-        setDeck(next);
+        setDeck(next.data);
+        setOffline(next.offline);
         setError(null);
       }
     } catch (e) {
@@ -49,7 +53,7 @@ export default function DeckScreen() {
   }, [load]);
 
   const view = deck ? deckView(deck) : null;
-  const making = view?.phase === 'making';
+  const making = !offline && view?.phase === 'making';
   useEffect(() => {
     if (!making) return;
     const t = setInterval(load, DECK_POLL_MS);
@@ -90,6 +94,7 @@ export default function DeckScreen() {
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title }} />
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {offline ? <Notice tone="info">{OFFLINE_NOTE}</Notice> : null}
 
       {!deck && !error ? <ActivityIndicator color={color.brandText} style={styles.loading} /> : null}
 

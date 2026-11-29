@@ -9,6 +9,7 @@ import { api } from '@/api';
 import { SessionProvider, useSession } from '@/auth/session';
 import { secureTokenStore } from '@/auth/tokenStore';
 import { UpdateRequiredScreen } from '@/components/UpdateRequiredScreen';
+import { useForegroundSync } from '@/sync/useForegroundSync';
 import { color } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -47,6 +48,8 @@ function RootNavigator() {
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
   }, [status]);
+
+  useForegroundSync(status === 'signedIn' && !updateRequired);
 
   // The splash screen stays up while the Keychain is read.
   if (status === 'loading') return null;

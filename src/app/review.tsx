@@ -26,6 +26,10 @@ import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
 import { mathText } from '@/lib/mathText';
+import { refreshNow } from '@/reminders';
+import { phoneReminders } from '@/reminders/device';
+import { loadPrefs, savePrefs } from '@/reminders/prefs';
+import { useReminderOffer } from '@/reminders/useReminderOffer';
 import { cardTitle, current, humanInterval, progress } from '@/review/session';
 import { offlineStore } from '@/review/sqliteStore';
 import { useReview } from '@/review/useReview';
@@ -48,6 +52,16 @@ export default function Review() {
   const revealed = !!card && revealedId === `${card.id}:${state.index}`;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  // After a session the due counts have changed: re-plan the reminders.
+  useEffect(() => {
+    if (status === 'done') refreshNow();
+  }, [status]);
+  const offerDeps = useMemo(
+    () => ({ load: loadPrefs, save: savePrefs, device: phoneReminders, refresh: refreshNow }),
+    [],
+  );
+  const offer = useReminderOffer(offerDeps, status === 'done' ? state.reviewed : 0);
 
   // The Ask box is the last thing on the screen, so the keyboard would cover
   // it. The screen shrinks above the keyboard, and once the keyboard is up
@@ -97,6 +111,21 @@ export default function Review() {
               <Text style={styles.doneText}>
                 {state.reviewed ? 'Each one comes back when it is due.' : 'New cards appear here after you scan a page.'}
               </Text>
+              {offer.state === 'offering' ? (
+                <View style={styles.offer} testID="reminder-offer">
+                  <Text style={styles.offerText}>
+                    {`Want a reminder when cards are due? One a day at ${String(offer.time.hour).padStart(2, '0')}:${String(offer.time.minute).padStart(2, '0')}, only when there's something to review.`}
+                  </Text>
+                  <Button label="Remind me" onPress={offer.accept} testID="reminder-accept" />
+                  <Button variant="secondary" label="Not now" onPress={offer.decline} testID="reminder-decline" />
+                </View>
+              ) : null}
+              {offer.state === 'accepted' ? (
+                <Notice tone="success">Reminders are on. Change the time in Settings.</Notice>
+              ) : null}
+              {offer.state === 'blocked' ? (
+                <Notice tone="info">Notifications are off for AnalytIQ. You can turn them on in Settings.</Notice>
+              ) : null}
               <Button label="Back home" onPress={close} testID="back-home" />
             </View>
           </Window>
@@ -216,4 +245,6 @@ const styles = StyleSheet.create({
   doneBody: { padding: space[5], gap: space[3] },
   doneTitle: { color: color.text, fontSize: size.xl, fontWeight: '700' },
   doneText: { color: color.text2, fontSize: size.base, lineHeight: 23 },
+  offer: { gap: space[3], paddingTop: space[3], borderTopWidth: 1, borderTopColor: color.border },
+  offerText: { color: color.text, fontSize: size.sm, lineHeight: 21 },
 });

@@ -231,6 +231,11 @@ export function studentApi(client: ApiClient) {
       client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(sourceId)}/solve`, { body: {} }),
     solution: (id: string) => client.request<Solution>(`${API}/solutions/${encodeURIComponent(id)}`),
     solutions: (limit = 10) => client.request<{ solutions: Solution[] }>(`${API}/solutions?limit=${limit}`),
+    /** How many cards will be due at each reminder time (ISO, with zone). */
+    forecast: (at: string[]) =>
+      client.request<{ forecast: { at: string; due: number }[] }>(
+        `${API}/review/forecast?${at.map((t) => `at=${encodeURIComponent(t)}`).join('&')}`,
+      ),
     sources: () => client.request<{ sources: SourceSummary[] }>(`${API}/sources`),
     /** Sets the given fields, so a repeat lands the same: safe to retry. */
     updateCard: (cardId: string, fields: { front?: string; back?: string; status?: 'active' | 'suspended' }) =>
