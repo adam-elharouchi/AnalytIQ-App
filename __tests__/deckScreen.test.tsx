@@ -13,6 +13,7 @@ const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
 const mockGenerate = jest.fn();
 jest.mock('@/api', () => ({ api: {} }));
+jest.mock('@/offline/cache', () => ({ offlineCache: { load: async () => null, save: async () => undefined } }));
 jest.mock('@/api/student', () => ({
   studentApi: () => ({
     deck: (...a: unknown[]) => mockDeck(...a),

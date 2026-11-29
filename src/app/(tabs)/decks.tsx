@@ -12,12 +12,13 @@ import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
 import { useSources } from '@/decks/useSources';
 import { destination, shortDate, statusLabel, summary } from '@/decks/view';
+import { OFFLINE_NOTE } from '@/offline/fallback';
 import { color, radius, size, space, weight } from '@/theme/tokens';
 
 export default function Decks() {
   const calls = useMemo(() => studentApi(api), []);
   const tabBar = useBottomTabBarHeight();
-  const { sources, error, load } = useSources(calls, useIsFocused());
+  const { sources, error, offline, load } = useSources(calls, useIsFocused());
   const [refreshing, setRefreshing] = useState(false);
 
   // Back from a deck, the counts should already reflect what was deleted.
@@ -47,7 +48,9 @@ export default function Decks() {
       data={sources ?? []}
       keyExtractor={(s) => s.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.text2} />}
-      ListHeaderComponent={error ? <Notice tone="error">{error}</Notice> : undefined}
+      ListHeaderComponent={
+        error ? <Notice tone="error">{error}</Notice> : offline ? <Notice tone="info">{OFFLINE_NOTE}</Notice> : undefined
+      }
       ListEmptyComponent={
         !sources ? (
           error ? undefined : <ActivityIndicator color={color.brandText} style={styles.loading} />

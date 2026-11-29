@@ -54,3 +54,7 @@ it.each([
 ])('%s', async (_name, run, expected) => {
   expect(await attemptsAfterOneDrop(run)).toBe(expected);
 });
+
+it('asks for the reminder forecast as a plain GET, retried once', async () => {
+  expect(await attemptsAfterOneDrop((a) => a.forecast(['2026-12-01T18:00:00.000Z']))).toBe(2);
+});

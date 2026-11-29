@@ -6,6 +6,9 @@ import { APP_VERSION } from '@/api/config';
 import { studentApi } from '@/api/student';
 import { useSession } from '@/auth/session';
 import { Button } from '@/components/Button';
+import { clearOfflineCache } from '@/offline/cache';
+import { forgetReminders } from '@/reminders';
+import { RemindersSettings } from '@/reminders/RemindersSettings';
 import { flushPending } from '@/review/offline';
 import { offlineStore } from '@/review/sqliteStore';
 import { color, radius, size, space } from '@/theme/tokens';
@@ -34,6 +37,8 @@ export default function SettingsScreen() {
           const calls = studentApi(api);
           await flushPending(store, (id, r) => calls.review(id, r)).catch(() => undefined);
           await store.clear().catch(() => undefined);
+          await clearOfflineCache().catch(() => undefined);
+          await forgetReminders();
           await signOut();
         },
       },
@@ -47,6 +52,7 @@ export default function SettingsScreen() {
         <Row label="Name" value={user?.name ?? '—'} />
         <Row label="Email" value={user?.email ?? '—'} last />
       </View>
+      <RemindersSettings />
       <Button variant="secondary" label="Sign out" onPress={confirmSignOut} loading={busy} testID="sign-out" />
       <Text style={styles.version}>AnalytIQ {APP_VERSION}</Text>
     </ScrollView>
