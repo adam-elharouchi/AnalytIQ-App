@@ -22,6 +22,9 @@ describe('the problem screen while solving', () => {
       reason: 'The photo is too blurry to read.',
     });
   });
+  it('offers Try again when the solve job was queued and never reached a worker', () => {
+    expect(solveView(status({ status: 'queued', stalled: true }), 1).phase).toBe('failed');
+  });
   it('offers to solve a problem whose solve never started', () => {
     expect(solveView(status({ status: 'none' }), 0).phase).toBe('not_started');
   });

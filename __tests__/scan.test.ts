@@ -1,7 +1,7 @@
 import { createApiClient } from '@/api/client';
 import type { TokenStore } from '@/auth/tokenStore';
 import { draft } from '@/scan/draft';
-import { LATE_CARD_POLLS, makingView, readingView } from '@/scan/progress';
+import { LATE_CARD_POLLS, makingView, readingView, STALLED_MAKING, STALLED_READING } from '@/scan/progress';
 import { MAX_PAGES, toHex, uploadScan, type UploadDeps } from '@/scan/upload';
 
 const store: TokenStore = {
@@ -133,6 +133,16 @@ describe('what the reading screen shows', () => {
   it('is finished when every page is read', () => {
     expect(readingView({ ...base, pages_extracted: 4 })).toEqual({ phase: 'read' });
   });
+  it('offers Try again when the reading job never started (the four scans stuck since the outage)', () => {
+    expect(readingView({ ...base, pages_extracted: 0, job: { status: 'queued', error: null, stalled: true } })).toEqual({
+      phase: 'failed',
+      reason: STALLED_READING,
+    });
+  });
+  it('keeps waiting on a queued job that is not stalled, and on an older server that does not say', () => {
+    expect(readingView({ ...base, job: { status: 'queued', error: null, stalled: false } }).phase).toBe('reading');
+    expect(readingView({ ...base, job: { status: 'queued', error: null } }).phase).toBe('reading');
+  });
   it("shows the job's reason when reading fails", () => {
     expect(readingView({ ...base, job: { status: 'failed', error: 'Page 2 was blank' } })).toEqual({
       phase: 'failed',
@@ -144,6 +154,12 @@ describe('what the reading screen shows', () => {
 describe('what the card-making screen shows', () => {
   it('waits while the job runs', () => {
     expect(makingView({ status: 'running', items_generated: null, error: null }, 0).phase).toBe('making');
+  });
+  it('offers Try again when card-making never started', () => {
+    expect(makingView({ status: 'queued', items_generated: null, error: null, stalled: true }, 0)).toEqual({
+      phase: 'failed',
+      reason: STALLED_MAKING,
+    });
   });
   it('reports the cards made', () => {
     expect(makingView({ status: 'done', items_generated: 9, error: null }, 7)).toEqual({ phase: 'made', cards: 7 });

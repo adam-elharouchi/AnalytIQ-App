@@ -18,11 +18,13 @@ export type SolveView =
   | { phase: 'not_started' };
 
 const FAILED = 'Something went wrong on our side. Your photo is safe; try again.';
+const STALLED = 'Solving never started — it got stuck on our side. Your photo is safe; try again.';
 
 /** The problem screen's state, from one status poll. */
 export function solveView(s: SolveStatus, polls: number): SolveView {
   if (s.status === 'done' && s.solution_id) return { phase: 'solved', solutionId: s.solution_id };
   if (s.status === 'failed') return { phase: 'failed', reason: s.error || FAILED };
+  if (s.stalled) return { phase: 'failed', reason: STALLED };
   // A solve that never started (the hand-off failed, or an old row): offer it.
   if (s.status === 'none') return s.solution_id ? { phase: 'solved', solutionId: s.solution_id } : { phase: 'not_started' };
   // 'done' with no solution yet is the same race as D-062: keep waiting.

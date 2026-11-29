@@ -3,6 +3,7 @@
  * rules can be tested without rendering anything.
  */
 import type { Deck, SourceSummary } from '@/api/student';
+import { STALLED_MAKING } from '@/scan/progress';
 
 const IN_PROGRESS = new Set(['extracting', 'generating', 'solving']);
 
@@ -101,6 +102,7 @@ const FAILED = 'Something went wrong on our side. Your pages are safe; try again
 export function deckView(deck: Deck): DeckView {
   const gen = deck.generation;
   const items = deck.cards.length + (deck.exercises?.length ?? 0);
+  if (!items && gen?.stalled) return { phase: 'failed', reason: STALLED_MAKING };
   const working = deck.source.status === 'generating' || gen?.status === 'queued' || gen?.status === 'running';
   if (working && !items) return { phase: 'making' };
   if (!items && gen?.status === 'failed') return { phase: 'failed', reason: gen.error || FAILED };
