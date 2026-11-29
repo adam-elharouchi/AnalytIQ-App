@@ -137,6 +137,42 @@ export type MarkResult = Omit<AttemptResult, 'exercise_id' | 'pending' | 'correc
 
 export type UnmarkedAttempt = { id: string; answer: string; created_at: string | null; prompt: string };
 
+export type SolveStatus = {
+  status: 'none' | 'queued' | 'running' | 'done' | 'failed' | string;
+  error: string | null;
+  solution_id: string | null;
+  verified: boolean | null;
+  steps_verified: number | null;
+  steps_total: number | null;
+};
+
+/** One step: the model's words and expression; the result is SymPy's. */
+export type SolutionStep = {
+  explain: string;
+  expression: string | null;
+  result: string | null;
+  latex: string | null;
+  verified: boolean;
+  reason?: string | null;
+};
+
+export type Solution = {
+  id: string;
+  source_id: string;
+  problem: string | null;
+  steps: SolutionStep[];
+  /** Computed by SymPy, not read from the model. */
+  computed_answer: string | null;
+  /** What the model said the answer was; shown only when it disagreed. */
+  ai_answer: string | null;
+  verified: boolean;
+  mismatch: boolean;
+  steps_total: number;
+  steps_verified: number;
+  unverified_reason: string | null;
+  created_at: string | null;
+};
+
 export type AskAnswer = {
   answer: string;
   citation: { page_no: number | null; quote: string } | null;
@@ -183,6 +219,13 @@ export function studentApi(client: ApiClient) {
     /** A paid AI call against the daily limit: never retried automatically. */
     markAttempt: (attemptId: string) =>
       client.request<MarkResult>(`${API}/attempts/${encodeURIComponent(attemptId)}/mark`, { body: {}, retry: false }),
+    solveStatus: (sourceId: string) =>
+      client.request<SolveStatus>(`${API}/sources/${encodeURIComponent(sourceId)}/solve/status`),
+    /** Joins a solve already running instead of paying twice; not retried, so a 429 reads as itself. */
+    startSolve: (sourceId: string) =>
+      client.request<{ job_id: string }>(`${API}/sources/${encodeURIComponent(sourceId)}/solve`, { body: {} }),
+    solution: (id: string) => client.request<Solution>(`${API}/solutions/${encodeURIComponent(id)}`),
+    solutions: (limit = 10) => client.request<{ solutions: Solution[] }>(`${API}/solutions?limit=${limit}`),
     sources: () => client.request<{ sources: SourceSummary[] }>(`${API}/sources`),
     /** Sets the given fields, so a repeat lands the same: safe to retry. */
     updateCard: (cardId: string, fields: { front?: string; back?: string; status?: 'active' | 'suspended' }) =>

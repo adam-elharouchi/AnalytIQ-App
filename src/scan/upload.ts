@@ -29,20 +29,26 @@ export type UploadProgress = { done: number; total: number; phase: 'uploading' |
 
 const API = '/api/v1/student';
 
+/**
+ * `mode: 'problem'` is Solve: one photo of one problem, and the last step
+ * asks for a solution instead of reading the pages into cards.
+ */
 export async function uploadScan(
   client: ApiClient,
   deps: UploadDeps,
-  input: { title: string | null; photoUris: string[] },
+  input: { title: string | null; photoUris: string[]; mode?: 'page' | 'problem' },
   onProgress?: (p: UploadProgress) => void,
 ): Promise<{ sourceId: string; pagesQueued: number }> {
   const { photoUris } = input;
-  if (!photoUris.length) throw new ApiError('Add at least one page first.', 400);
+  const mode = input.mode ?? 'page';
+  if (!photoUris.length) throw new ApiError(mode === 'problem' ? 'Add a photo of the problem first.' : 'Add at least one page first.', 400);
+  if (mode === 'problem' && photoUris.length > 1) throw new ApiError('Solve takes one photo of one problem.', 400);
   if (photoUris.length > MAX_PAGES) {
     throw new ApiError(`That's more than ${MAX_PAGES} pages. Split it into a few scans.`, 400);
   }
 
   const source = await client.request<{ id: string }>(`${API}/sources`, {
-    body: { title: input.title?.trim() || null, mode: 'page', kind: 'photos' },
+    body: { title: input.title?.trim() || null, mode, kind: 'photos' },
   });
   const sourceId = source.id;
 
@@ -80,9 +86,10 @@ export async function uploadScan(
   onProgress?.({ done: photoUris.length, total: photoUris.length, phase: 'starting' });
   // Not retried: it is idempotent server-side, but a 429 (daily page limit)
   // must reach the student as its own message, not as a second attempt.
-  const started = await client.request<{ pages_queued?: number }>(`${API}/sources/${sourceId}/extract`, {
-    body: {},
-  });
+  const started = await client.request<{ pages_queued?: number }>(
+    `${API}/sources/${sourceId}/${mode === 'problem' ? 'solve' : 'extract'}`,
+    { body: {} },
+  );
   return { sourceId, pagesQueued: started.pages_queued ?? photoUris.length };
 }
 

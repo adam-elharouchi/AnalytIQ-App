@@ -37,7 +37,7 @@ export default function Decks() {
     const to = destination(s);
     if (to.screen === 'deck') router.push({ pathname: '/deck/[sourceId]', params: { sourceId: to.sourceId } });
     else if (to.screen === 'check') router.push({ pathname: '/check/[sourceId]', params: { sourceId: to.sourceId } });
-    else router.push('/solve');
+    else router.push({ pathname: '/problem/[sourceId]', params: { sourceId: to.sourceId } });
   }
 
   return (

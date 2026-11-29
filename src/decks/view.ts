@@ -72,17 +72,18 @@ export function shortDate(iso: string | null): string {
 export type Destination =
   | { screen: 'deck'; sourceId: string }
   | { screen: 'check'; sourceId: string }
-  | { screen: 'solve' };
+  | { screen: 'problem'; sourceId: string };
 
 /**
  * Where a tap on a scan goes. A scan with something in it, or still being
  * made into cards, opens its deck. One whose pages are still being read, or
  * whose reading failed, opens the check screen, which can wait for it or try
  * again — the website sent those to a deck with a "Make cards" button that
- * could only fail. A photographed problem belongs to Solve.
+ * could only fail. A photographed problem opens its solution screen, which
+ * also waits for one still being solved or offers to try a failed one again.
  */
 export function destination(s: SourceSummary): Destination {
-  if (s.mode === 'problem') return { screen: 'solve' };
+  if (s.mode === 'problem') return { screen: 'problem', sourceId: s.id };
   if (s.cards || s.exercises || s.status === 'generating' || s.status === 'ready')
     return { screen: 'deck', sourceId: s.id };
   return { screen: 'check', sourceId: s.id };

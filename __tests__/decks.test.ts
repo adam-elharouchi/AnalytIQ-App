@@ -37,8 +37,8 @@ describe('where a scan in the list opens', () => {
   it('opens the check screen when reading failed, where it can be tried again', () => {
     expect(destination(src({ status: 'failed' }))).toEqual({ screen: 'check', sourceId: 's1' });
   });
-  it('sends a photographed problem to Solve', () => {
-    expect(destination(src({ mode: 'problem', solutions: 1 }))).toEqual({ screen: 'solve' });
+  it('opens a photographed problem on its own solution screen (the website lost which problem it was)', () => {
+    expect(destination(src({ mode: 'problem', solutions: 1 }))).toEqual({ screen: 'problem', sourceId: 's1' });
   });
 });
 
