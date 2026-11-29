@@ -41,6 +41,17 @@ export function authApi(client: ApiClient) {
     forgotPassword: (email: string) => post<{ message?: string }>('/api/users/forgot-password', { email }),
     resetPassword: (token: string, email: string, newPassword: string) =>
       post<{ message?: string }>('/api/users/reset-password', { token, email, newPassword }),
+    /**
+     * Deletes the account, its files and every card (D-049/D-050 on the
+     * server). Never retried: it is the one call that cannot be undone, and
+     * its refusals (wrong password) must reach the student as they are.
+     */
+    deleteAccount: (password: string) =>
+      client.request<{ success: boolean }>('/api/users/delete', {
+        method: 'DELETE',
+        body: password ? { password } : {},
+        retry: false,
+      }),
     signinMethods: () =>
       client.request<{ password: boolean; magic_link: boolean }>('/api/auth/signin-methods', { auth: false }),
     appConfig: () =>

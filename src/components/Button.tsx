@@ -5,15 +5,17 @@ import { color, radius, size, touch, weight } from '@/theme/tokens';
 type Props = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  /** 'danger' is for the one irreversible action: an outline in the danger colour. */
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   testID?: string;
 };
 
-/** One primary button per screen; the secondary is an outline. */
+/** One primary button per screen; the secondary is an outline; danger marks what cannot be undone. */
 export function Button({ label, onPress, variant = 'primary', disabled, loading, testID }: Props) {
   const primary = variant === 'primary';
+  const danger = variant === 'danger';
   const inert = disabled || loading;
   return (
     <Pressable
@@ -25,14 +27,14 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        primary ? styles.primary : styles.secondary,
+        primary ? styles.primary : danger ? styles.danger : styles.secondary,
         pressed && (primary ? styles.primaryPressed : styles.secondaryPressed),
         inert && styles.inert,
       ]}>
       {loading ? (
-        <ActivityIndicator color={primary ? color.white : color.text} />
+        <ActivityIndicator color={primary ? color.white : danger ? color.danger : color.text} />
       ) : (
-        <Text style={[styles.label, { color: primary ? color.white : color.text }]}>{label}</Text>
+        <Text style={[styles.label, { color: primary ? color.white : danger ? color.danger : color.text }]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -50,6 +52,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: color.brand },
   primaryPressed: { backgroundColor: color.brandPressed },
   secondary: { borderColor: color.borderStrong, backgroundColor: 'transparent' },
+  danger: { borderColor: color.danger, backgroundColor: 'transparent' },
   secondaryPressed: { backgroundColor: color.surface },
   inert: { opacity: 0.5 },
   label: { fontSize: size.base, fontWeight: weight.semibold },

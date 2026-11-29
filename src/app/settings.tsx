@@ -1,22 +1,25 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { ExternalLink } from 'lucide-react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
-import { APP_VERSION } from '@/api/config';
+import { API_BASE_URL, APP_VERSION } from '@/api/config';
 import { studentApi } from '@/api/student';
 import { useSession } from '@/auth/session';
 import { Button } from '@/components/Button';
 import { clearOfflineCache } from '@/offline/cache';
 import { forgetReminders } from '@/reminders';
 import { RemindersSettings } from '@/reminders/RemindersSettings';
+import { wipeThisPhone } from '@/auth/wipe';
 import { flushPending } from '@/review/offline';
 import { offlineStore } from '@/review/sqliteStore';
-import { color, radius, size, space } from '@/theme/tokens';
+import { color, radius, size, space, touch } from '@/theme/tokens';
 
 /**
- * N2 holds the account basics. Account deletion — which Apple requires in
- * the app, and which the API already supports (D-049/D-050) — joins this
- * screen with the rest of settings in N4, before submission.
+ * Account, reminders, the legal pages, and Delete account, which Apple
+ * requires inside the app (N6). Deletion has its own screen so the password
+ * and the list of what goes are never one stray tap away.
  */
 export default function SettingsScreen() {
   const { user, signOut } = useSession();
@@ -36,9 +39,7 @@ export default function SettingsScreen() {
           const store = offlineStore();
           const calls = studentApi(api);
           await flushPending(store, (id, r) => calls.review(id, r)).catch(() => undefined);
-          await store.clear().catch(() => undefined);
-          await clearOfflineCache().catch(() => undefined);
-          await forgetReminders();
+          await wipeThisPhone({ clearReviews: () => store.clear(), clearSaved: clearOfflineCache, forgetReminders });
           await signOut();
         },
       },
@@ -53,9 +54,35 @@ export default function SettingsScreen() {
         <Row label="Email" value={user?.email ?? '—'} last />
       </View>
       <RemindersSettings />
+      <Text style={styles.section}>About</Text>
+      <View style={styles.group}>
+        <LinkRow label="Privacy Policy" onPress={() => Linking.openURL(`${API_BASE_URL}/privacy`)} testID="privacy" />
+        <LinkRow label="Terms of Service" onPress={() => Linking.openURL(`${API_BASE_URL}/terms`)} last testID="terms" />
+      </View>
       <Button variant="secondary" label="Sign out" onPress={confirmSignOut} loading={busy} testID="sign-out" />
+      <Pressable
+        onPress={() => router.push('/delete-account')}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={styles.deleteRow}
+        testID="open-delete-account">
+        <Text style={styles.deleteText}>Delete account</Text>
+      </Pressable>
       <Text style={styles.version}>AnalytIQ {APP_VERSION}</Text>
     </ScrollView>
+  );
+}
+
+function LinkRow({ label, onPress, last, testID }: { label: string; onPress: () => void; last?: boolean; testID?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      testID={testID}
+      style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && styles.pressed]}>
+      <Text style={styles.linkLabel}>{label}</Text>
+      <ExternalLink color={color.text2} size={16} strokeWidth={2} />
+    </Pressable>
   );
 }
 
@@ -91,4 +118,8 @@ const styles = StyleSheet.create({
   rowLabel: { color: color.text2, fontSize: size.base, width: 64 },
   rowValue: { color: color.text, fontSize: size.base, flex: 1, textAlign: 'right' },
   version: { color: color.text2, fontSize: size.xs, textAlign: 'center', marginTop: space[4] },
+  linkLabel: { color: color.text, fontSize: size.base, flex: 1 },
+  pressed: { backgroundColor: color.card },
+  deleteRow: { alignSelf: 'center', minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space[4] },
+  deleteText: { color: color.danger, fontSize: size.base, fontWeight: '600' },
 });
