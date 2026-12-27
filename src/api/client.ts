@@ -41,6 +41,7 @@ export type ClientOptions = {
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Sent as JSON, except a FormData, which goes as a file upload. */
   body?: unknown;
   /** false for sign-in, sign-up and the other doors you use before a session exists. */
   auth?: boolean;
@@ -63,16 +64,23 @@ export function createApiClient(opts: ClientOptions) {
   // refresh token five times (the server rotates it, so four would lose).
   let refreshing: Promise<Tokens | null> | null = null;
 
-  async function send(path: string, o: RequestOptions, access: string | null): Promise<Response> {
+  function headersFor(access: string | null): Record<string, string> {
     const headers: Record<string, string> = {
-      Accept: 'application/json',
       'X-AnalytIQ-App-Version': opts.appVersion,
       'X-AnalytIQ-Platform': opts.platform,
     };
-    if (o.body !== undefined) headers['Content-Type'] = 'application/json';
     if (access) headers.Authorization = `Bearer ${access}`;
+    return headers;
+  }
+
+  async function send(path: string, o: RequestOptions, access: string | null): Promise<Response> {
+    const headers: Record<string, string> = { Accept: 'application/json', ...headersFor(access) };
+    // A file upload sets its own Content-Type: it has to name the boundary.
+    const isForm = o.body instanceof FormData;
+    if (o.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     const method = o.method ?? (o.body === undefined ? 'GET' : 'POST');
-    const init = { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) };
+    const body = o.body === undefined ? undefined : isForm ? (o.body as FormData) : JSON.stringify(o.body);
+    const init = { method, headers, body };
     // iOS reuses idle connections, and one that died while idle (a VPN, a
     // sleeping radio, an HTTP/3 keep-alive timeout) fails at once with
     // "The network connection was lost" (-1005). iOS does not retry a POST
@@ -159,6 +167,14 @@ export function createApiClient(opts: ClientOptions) {
 
   return {
     request,
+    /**
+     * An address and headers for an image view, which loads by itself. It
+     * cannot renew a session, so use it after a request has just worked.
+     */
+    async imageSource(path: string): Promise<{ uri: string; headers: Record<string, string> }> {
+      const access = (await opts.store.getTokens())?.access ?? null;
+      return { uri: `${opts.baseUrl}${path}`, headers: headersFor(access) };
+    },
     /** The session layer sets these once it is mounted. */
     setHooks(next: ClientHooks) {
       Object.assign(hooks, next);

@@ -81,7 +81,7 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: 'Deck',
-            headerBackTitle: 'Decks',
+            headerBackTitle: 'Back',
             headerStyle: { backgroundColor: color.bg },
             headerTintColor: color.text,
             headerShadowVisible: false,

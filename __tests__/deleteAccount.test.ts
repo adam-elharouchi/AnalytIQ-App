@@ -41,9 +41,10 @@ it('wipes every part of the phone even if one part fails', async () => {
   await wipeThisPhone({
     clearReviews: () => Promise.reject(new Error('locked')),
     clearSaved: async () => void done.push('saved'),
+    clearPageFiles: async () => void done.push('pages'),
     forgetReminders: async () => void done.push('reminders'),
   });
-  expect(done.sort()).toEqual(['reminders', 'saved']);
+  expect(done.sort()).toEqual(['pages', 'reminders', 'saved']);
 });
 
 it('never retries a deletion on its own', async () => {

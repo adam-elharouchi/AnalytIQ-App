@@ -2,6 +2,8 @@
  * The student routes the app uses, typed. Shapes are the API's
  * (blueprints/student.py in adam-elharouchi/AnalytIQ).
  */
+import { timeZone } from '@/lib/timeZone';
+
 import type { ApiClient } from './client';
 
 export type Home = {
@@ -9,7 +11,21 @@ export type Home = {
   reviewed_today: number;
   daily_goal: number;
   streak_days: number;
-  recent_sources: { id: string; title: string | null; status: string; page_count: number }[];
+  recent_sources: RecentSource[];
+};
+
+/** A scan on Home. Servers before D-072 send only the first four fields. */
+export type RecentSource = {
+  id: string;
+  title: string | null;
+  status: string;
+  page_count: number;
+  mode?: string;
+  kind?: string;
+  cards?: number;
+  exercises?: number;
+  /** The first page's photo; null for a PDF, which has none. */
+  thumb_page_id?: string | null;
 };
 
 export type Intervals = { again: number; hard: number; good: number; easy: number };
@@ -44,7 +60,25 @@ export type SourcePage = {
   needs_review: boolean;
 };
 
-export type Source = { id: string; title: string | null; status: string; page_count: number; pages: SourcePage[] };
+export type Source = {
+  id: string;
+  title: string | null;
+  /** 'photos' or 'pdf'. A PDF's pages all point at the one file, not at pictures. */
+  kind?: string;
+  status: string;
+  page_count: number;
+  pages: SourcePage[];
+};
+
+/** What "See the page" opens (GET /pages/<id>/access-token). */
+export type PageAccess = {
+  token: string;
+  /** Servers before D-072 omit these. */
+  kind?: 'image' | 'pdf';
+  page_no?: number | null;
+  /** The page's text, for a PDF only. */
+  text?: string | null;
+};
 
 /** One scan in the Decks list (GET /sources). */
 export type SourceSummary = {
@@ -189,7 +223,13 @@ const API = '/api/v1/student';
 
 export function studentApi(client: ApiClient) {
   return {
-    home: () => client.request<Home>(`${API}/home`),
+    /** The phone's time zone goes along, so "today" and the streak follow its midnight. */
+    home: () => {
+      const tz = timeZone();
+      return client.request<Home>(`${API}/home${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`);
+    },
+    /** A tiny JPEG of a page, for an image view (it sends the headers itself). */
+    thumbnail: (pageId: string) => client.imageSource(`${API}/pages/${encodeURIComponent(pageId)}/thumbnail`),
     reviewQueue: (limit = 100) =>
       client.request<{ cards: ReviewCard[]; due_total: number }>(`${API}/review/queue?limit=${limit}`),
     sourceStatus: (id: string) =>
@@ -259,11 +299,11 @@ export function studentApi(client: ApiClient) {
         body: { question, history },
         retry: false,
       }),
-    /** A short-lived signed URL for a page photo (media token, then the URL). */
-    pageImageUrl: async (pageId: string) => {
-      const { token } = await client.request<{ token: string }>(
-        `${API}/pages/${encodeURIComponent(pageId)}/access-token`,
-      );
+    pageAccess: (pageId: string) => client.request<PageAccess>(`${API}/pages/${encodeURIComponent(pageId)}/access-token`),
+    /** A short-lived signed URL for a page's file (media token, then the URL). */
+    pageImageUrl: async (pageId: string, access?: PageAccess) => {
+      const { token } =
+        access ?? (await client.request<PageAccess>(`${API}/pages/${encodeURIComponent(pageId)}/access-token`));
       const { url } = await client.request<{ url: string }>(
         `${API}/pages/${encodeURIComponent(pageId)}/image?token=${encodeURIComponent(token)}`,
         { auth: false },

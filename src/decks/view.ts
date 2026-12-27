@@ -68,6 +68,11 @@ export function summary(s: SourceSummary): string {
   return s.course ? `${line} · ${s.course.name}` : line;
 }
 
+/** What a scan is called in a list when the student gave it no title. */
+export function scanTitle(s: { title: string | null; mode?: string }): string {
+  return s.title || (s.mode === 'problem' ? 'A problem' : 'Untitled scan');
+}
+
 /** "28 Nov", in the phone's own locale. */
 export function shortDate(iso: string | null): string {
   if (!iso) return '';
@@ -89,7 +94,7 @@ export type Destination =
  * could only fail. A photographed problem opens its solution screen, which
  * also waits for one still being solved or offers to try a failed one again.
  */
-export function destination(s: SourceSummary): Destination {
+export function destination(s: Pick<SourceSummary, 'id' | 'mode' | 'status' | 'cards' | 'exercises'>): Destination {
   if (s.mode === 'problem') return { screen: 'problem', sourceId: s.id };
   if (s.cards || s.exercises || s.status === 'generating' || s.status === 'ready')
     return { screen: 'deck', sourceId: s.id };

@@ -16,7 +16,7 @@ export type SourceStatus = {
  * production scans sat at "Reading…" for good after the queue outage,
  * because nothing told the app (D-067).
  */
-export const STALLED_READING = "Reading never started — it got stuck on our side. Your photos are safe; try again.";
+export const STALLED_READING = "Reading never started — it got stuck on our side. Your pages are safe; try again.";
 export const STALLED_MAKING = "Making cards never started — it got stuck on our side. Your pages are safe; try again.";
 
 export type ReadingView =
@@ -29,7 +29,7 @@ export function readingView(s: SourceStatus): ReadingView {
   if (s.source_status === 'failed' || s.job?.status === 'failed') {
     return {
       phase: 'failed',
-      reason: s.job?.error || 'Something went wrong while reading these pages. Your photos are safe.',
+      reason: s.job?.error || 'Something went wrong while reading these pages. They are safe; try again.',
     };
   }
   if (s.source_status === 'ready' || (s.pages_total > 0 && s.pages_extracted >= s.pages_total)) {

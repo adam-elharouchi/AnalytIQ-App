@@ -1,16 +1,19 @@
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
-import { Flame } from 'lucide-react-native';
+import { ChevronRight, Flame } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
-import { studentApi } from '@/api/student';
+import { studentApi, type RecentSource } from '@/api/student';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
+import { ScanThumb } from '@/components/ScanThumb';
 import { Window } from '@/components/Window';
-import { mathText } from '@/lib/mathText';
+import { openScan } from '@/decks/open';
+import { scanTitle } from '@/decks/view';
 import { useHome } from '@/home/useHome';
+import { mathText } from '@/lib/mathText';
 import { useUnmarked } from '@/practice/useUnmarked';
 import { color, radius, size, space, touch, weight } from '@/theme/tokens';
 
@@ -130,23 +133,43 @@ export default function Home() {
           <Text style={styles.section}>Recent scans</Text>
           <View style={styles.list}>
             {data.recent_sources.map((s, i) => (
-              <View key={s.id} style={[styles.row, i < data.recent_sources.length - 1 && styles.rowBorder]}>
-                <View style={styles.thumb} />
+              <Pressable
+                key={s.id}
+                onPress={() => open(s)}
+                accessibilityRole="button"
+                accessibilityLabel={`${scanTitle(s)}, ${pagesAndStatus(s)}`}
+                testID={`recent-${s.id}`}
+                style={({ pressed }) => [
+                  styles.row,
+                  i === 0 && styles.firstRow,
+                  i === data.recent_sources.length - 1 ? styles.lastRow : styles.rowBorder,
+                  pressed && styles.rowPressed,
+                ]}>
+                <ScanThumb pageId={s.thumb_page_id} calls={calls} loadedWith={data} />
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
-                    {s.title || 'Untitled scan'}
+                    {scanTitle(s)}
                   </Text>
-                  <Text style={styles.rowMeta}>
-                    {s.page_count} page{s.page_count === 1 ? '' : 's'} · {statusLabel(s.status)}
-                  </Text>
+                  <Text style={styles.rowMeta}>{pagesAndStatus(s)}</Text>
                 </View>
-              </View>
+                <ChevronRight color={color.text2} size={18} strokeWidth={2} />
+              </Pressable>
             ))}
           </View>
         </>
       ) : null}
     </ScrollView>
   );
+}
+
+/** A server that doesn't say what the scan is can't tell us its screen; Decks can. */
+function open(s: RecentSource) {
+  if (!s.mode) router.push('/decks');
+  else openScan({ id: s.id, mode: s.mode, status: s.status, cards: s.cards ?? 0, exercises: s.exercises ?? 0 });
+}
+
+function pagesAndStatus(s: RecentSource): string {
+  return `${s.page_count} page${s.page_count === 1 ? '' : 's'} · ${statusLabel(s.status)}`;
 }
 
 /** The API's source statuses, in words. */
@@ -197,14 +220,10 @@ const styles = StyleSheet.create({
   list: { backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: color.border },
-  thumb: {
-    width: 40,
-    height: 50,
-    borderRadius: radius.sm,
-    backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.border,
-  },
+  // The list's border is 1 wide, so the rows inside it round a little less.
+  firstRow: { borderTopLeftRadius: radius.lg - 1, borderTopRightRadius: radius.lg - 1 },
+  lastRow: { borderBottomLeftRadius: radius.lg - 1, borderBottomRightRadius: radius.lg - 1 },
+  rowPressed: { backgroundColor: color.card },
   markRow: { padding: space[4], gap: 4 },
   markButton: {
     alignSelf: 'flex-start',
