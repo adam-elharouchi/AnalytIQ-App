@@ -23,12 +23,13 @@ const POLL_MS = 2000;
 type Stage = { kind: 'reading'; view: ReadingView } | { kind: 'making'; view: MakingView };
 
 export default function Check() {
-  const { sourceId } = useLocalSearchParams<{ sourceId: string }>();
+  const { sourceId, read, of } = useLocalSearchParams<{ sourceId: string; read?: string; of?: string }>();
   const id = String(sourceId);
   const calls = useMemo(() => studentApi(api), []);
   const [stage, setStage] = useState<Stage>({ kind: 'reading', view: { phase: 'reading', done: 0, total: 0 } });
   const [pages, setPages] = useState<SourcePage[] | null>(null);
   const [title, setTitle] = useState<string | null>(null);
+  const [isPdf, setIsPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   // Polls that saw the job done but no cards yet (see LATE_CARD_POLLS).
@@ -52,6 +53,7 @@ export default function Check() {
           const src = await calls.source(id);
           setPages(src.pages);
           setTitle(src.title);
+          setIsPdf(src.kind === 'pdf');
         }
       }
     } catch {
@@ -109,6 +111,7 @@ export default function Check() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {of ? <Notice tone="info">{`This PDF has ${of} pages. A scan holds ${read}, so only the first ${read} are read.`}</Notice> : null}
 
       {stage.kind === 'reading' && stage.view.phase === 'reading' ? (
         <Window title="reading…" solid>
@@ -142,6 +145,7 @@ export default function Check() {
             <PageEditor
               key={p.id}
               page={p}
+              hasPhoto={p.has_image && !isPdf}
               onSave={(t) => calls.savePageText(p.id, t)}
               register={(f) => (f ? flushers.current.set(p.id, f) : flushers.current.delete(p.id))}
               title={windowTitle}
@@ -193,11 +197,13 @@ function ProgressBar({ value }: { value: number }) {
 
 function PageEditor({
   page,
+  hasPhoto,
   onSave,
   register,
   title,
 }: {
   page: SourcePage;
+  hasPhoto: boolean;
   onSave: (t: string) => Promise<unknown>;
   register: (flush: (() => Promise<void>) | null) => void;
   title: string;
@@ -208,7 +214,7 @@ function PageEditor({
   const [image, setImage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!page.has_image) return;
+    if (!hasPhoto) return;
     let alive = true;
     calls
       .pageImageUrl(page.id)
@@ -217,7 +223,7 @@ function PageEditor({
     return () => {
       alive = false;
     };
-  }, [calls, page.id, page.has_image]);
+  }, [calls, page.id, hasPhoto]);
 
   const [savedText, setSavedText] = useState(page.extracted_text ?? '');
 

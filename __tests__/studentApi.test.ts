@@ -58,3 +58,15 @@ it.each([
 it('asks for the reminder forecast as a plain GET, retried once', async () => {
   expect(await attemptsAfterOneDrop((a) => a.forecast(['2026-12-01T18:00:00.000Z']))).toBe(2);
 });
+
+it("sends the phone's time zone with Home, so today and the streak follow the student's midnight", async () => {
+  const urls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    urls.push(url);
+    return { ok: true, status: 200, json: async () => ({}) } as Response;
+  }) as unknown as typeof fetch;
+  await studentApi(createApiClient({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'ios', store, fetchImpl })).home();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  expect(zone).toBeTruthy();
+  expect(new URL(urls[0]).searchParams.get('tz')).toBe(zone);
+});

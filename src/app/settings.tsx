@@ -9,6 +9,7 @@ import { studentApi } from '@/api/student';
 import { useSession } from '@/auth/session';
 import { Button } from '@/components/Button';
 import { clearOfflineCache } from '@/offline/cache';
+import { clearPageFiles } from '@/lib/pageFiles';
 import { forgetReminders } from '@/reminders';
 import { RemindersSettings } from '@/reminders/RemindersSettings';
 import { wipeThisPhone } from '@/auth/wipe';
@@ -39,7 +40,7 @@ export default function SettingsScreen() {
           const store = offlineStore();
           const calls = studentApi(api);
           await flushPending(store, (id, r) => calls.review(id, r)).catch(() => undefined);
-          await wipeThisPhone({ clearReviews: () => store.clear(), clearSaved: clearOfflineCache, forgetReminders });
+          await wipeThisPhone({ clearReviews: () => store.clear(), clearSaved: clearOfflineCache, clearPageFiles, forgetReminders });
           await signOut();
         },
       },

@@ -6,12 +6,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
-import { studentApi, type SourceSummary } from '@/api/student';
+import { studentApi } from '@/api/student';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { Window } from '@/components/Window';
 import { useSources } from '@/decks/useSources';
-import { destination, shortDate, statusLabel, summary } from '@/decks/view';
+import { openScan } from '@/decks/open';
+import { scanTitle, shortDate, statusLabel, summary } from '@/decks/view';
 import { OFFLINE_NOTE } from '@/offline/fallback';
 import { color, radius, size, space, weight } from '@/theme/tokens';
 
@@ -32,13 +33,6 @@ export default function Decks() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
-  }
-
-  function open(s: SourceSummary) {
-    const to = destination(s);
-    if (to.screen === 'deck') router.push({ pathname: '/deck/[sourceId]', params: { sourceId: to.sourceId } });
-    else if (to.screen === 'check') router.push({ pathname: '/check/[sourceId]', params: { sourceId: to.sourceId } });
-    else router.push({ pathname: '/problem/[sourceId]', params: { sourceId: to.sourceId } });
   }
 
   return (
@@ -68,9 +62,9 @@ export default function Decks() {
       }
       renderItem={({ item, index }) => (
         <Pressable
-          onPress={() => open(item)}
+          onPress={() => openScan(item)}
           accessibilityRole="button"
-          accessibilityLabel={`${item.title || 'Untitled scan'}, ${statusLabel(item.status)}, ${summary(item)}`}
+          accessibilityLabel={`${scanTitle(item)}, ${statusLabel(item.status)}, ${summary(item)}`}
           testID={`source-${item.id}`}
           style={({ pressed }) => [
             styles.row,
@@ -80,7 +74,7 @@ export default function Decks() {
           ]}>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle} numberOfLines={1}>
-              {item.title || (item.mode === 'problem' ? 'A problem' : 'Untitled scan')}
+              {scanTitle(item)}
             </Text>
             <Text style={styles.rowMeta} numberOfLines={1}>
               {summary(item)}

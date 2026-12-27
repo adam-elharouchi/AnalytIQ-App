@@ -2,7 +2,7 @@ import { createApiClient } from '@/api/client';
 import type { TokenStore } from '@/auth/tokenStore';
 import { draft } from '@/scan/draft';
 import { LATE_CARD_POLLS, makingView, readingView, STALLED_MAKING, STALLED_READING } from '@/scan/progress';
-import { MAX_PAGES, toHex, uploadScan, type UploadDeps } from '@/scan/upload';
+import { MAX_PAGES, MAX_PDF_BYTES, pdfTitle, toHex, uploadPdf, uploadScan, type PdfDeps, type UploadDeps } from '@/scan/upload';
 
 const store: TokenStore = {
   getTokens: async () => ({ access: 'acc', refresh: 'ref' }),
@@ -16,12 +16,14 @@ const json = (status: number, body: unknown) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
 
 /** A fake API that behaves like the real routes and records what it saw. */
-function fakeServer(over: { extract?: () => Response; upload?: () => Response } = {}) {
-  const calls: { path: string; body: any }[] = [];
+function fakeServer(over: { extract?: () => Response; upload?: () => Response; pdf?: () => Response } = {}) {
+  const calls: { path: string; body: any; method?: string; contentType?: string }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     const path = url.replace('https://api.test', '');
-    const body = init.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ path, body });
+    const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ path, body, method: init.method, contentType: (init.headers as Record<string, string>)['Content-Type'] });
+    if (path.endsWith('/pdf')) return (over.pdf ?? (() => json(201, { page_count: 12, pages_in_pdf: 12 })))();
+    if (init.method === 'DELETE') return json(200, { success: true });
     if (path === '/api/v1/student/sources') return json(201, { id: 'src1' });
     if (path.endsWith('/upload-url'))
       return (over.upload ?? (() => json(200, {
@@ -39,12 +41,19 @@ function fakeServer(over: { extract?: () => Response; upload?: () => Response } 
 
 function fakeDeps() {
   const puts: string[] = [];
-  const deps: UploadDeps = {
+  const discarded: string[] = [];
+  const deps: UploadDeps & PdfDeps = {
     prepare: async (uri) => ({ uri: `${uri}.small.jpg`, bytes: new Uint8Array([uri.length]) }),
     sha256: async (bytes) => `hash-${bytes[0]}`,
     put: async (url) => void puts.push(url),
+    pdfForm: (uri) => {
+      const form = new FormData();
+      form.append('file', uri);
+      return form;
+    },
+    discard: (uri) => void discarded.push(uri),
   };
-  return { deps, puts };
+  return { deps, puts, discarded };
 }
 
 describe('sending a scan', () => {
@@ -108,6 +117,72 @@ describe('sending a scan', () => {
   it('turns a digest into lowercase hex', () => {
     expect(toHex(new Uint8Array([0, 15, 255]).buffer)).toBe('000fff');
   });
+});
+
+describe('sending a PDF', () => {
+  const pdf = { uri: 'file:///Lecture_04.pdf', name: 'Lecture_04.pdf', size: 1000 };
+  const paths = (calls: { path: string; method?: string }[]) => calls.map((c) => `${c.method} ${c.path.replace('/api/v1/student', '')}`);
+
+  it('creates a PDF scan named after the file, uploads the file as a form, then starts reading', async () => {
+    const { client, calls } = fakeServer();
+    const res = await uploadPdf(client, fakeDeps().deps, { title: ' ', pdf });
+    expect(res).toEqual({ sourceId: 'src1', pagesQueued: 12, pagesInPdf: 12 });
+    expect(paths(calls)).toEqual(['POST /sources', 'POST /sources/src1/pdf', 'POST /sources/src1/extract']);
+    expect(calls[0].body).toEqual({ title: 'Lecture 04', mode: 'page', kind: 'pdf' });
+    expect(calls[1].body).toBeInstanceOf(FormData);
+    // The upload must name its own boundary: a JSON type here breaks it.
+    expect(calls[1].contentType).toBeUndefined();
+  });
+
+  it("deletes the phone's copy once the file is sent, and keeps it for another try when it is not", async () => {
+    const ok = fakeDeps();
+    await uploadPdf(fakeServer().client, ok.deps, { title: null, pdf });
+    expect(ok.discarded).toEqual([pdf.uri]);
+    const refused = fakeDeps();
+    const { client } = fakeServer({ pdf: () => json(429, { error: 'Enough for today.' }) });
+    await expect(uploadPdf(client, refused.deps, { title: null, pdf })).rejects.toThrow('Enough for today.');
+    expect(refused.discarded).toEqual([]);
+  });
+
+  it("keeps the student's own title", async () => {
+    const { client, calls } = fakeServer();
+    await uploadPdf(client, fakeDeps().deps, { title: 'Finance week 4', pdf });
+    expect(calls[0].body.title).toBe('Finance week 4');
+  });
+
+  it("removes the empty scan when the server refuses the file, and says the server's reason", async () => {
+    const reason = 'That PDF is locked with a password. Save a copy without one and try again.';
+    const { client, calls } = fakeServer({ pdf: () => json(400, { error: reason }) });
+    await expect(uploadPdf(client, fakeDeps().deps, { title: null, pdf })).rejects.toThrow(reason);
+    expect(paths(calls)).toEqual(['POST /sources', 'POST /sources/src1/pdf', 'DELETE /sources/src1']);
+  });
+
+  it('says what to do when the connection drops, and does not send a big file twice', async () => {
+    const { client, calls } = fakeServer({
+      pdf: () => {
+        throw new TypeError('Network request failed');
+      },
+    });
+    await expect(uploadPdf(client, fakeDeps().deps, { title: null, pdf })).rejects.toThrow("The PDF didn't upload.");
+    expect(calls.filter((c) => c.path.endsWith('/pdf'))).toHaveLength(1);
+  });
+
+  it('refuses a file over the limit before creating anything', async () => {
+    const { client, calls } = fakeServer();
+    await expect(uploadPdf(client, fakeDeps().deps, { title: null, pdf: { ...pdf, size: MAX_PDF_BYTES + 1 } })).rejects.toThrow('over 50 MB');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reports a file the server cut short', async () => {
+    const { client } = fakeServer({ pdf: () => json(201, { page_count: 50, pages_in_pdf: 120 }) });
+    expect(await uploadPdf(client, fakeDeps().deps, { title: null, pdf })).toMatchObject({ pagesQueued: 50, pagesInPdf: 120 });
+  });
+
+  it.each([
+    ['Lecture_04.pdf', 'Lecture 04'],
+    ['NPV and IRR.PDF', 'NPV and IRR'],
+    ['.pdf', ''],
+  ])('titles %s as "%s"', (name, title) => expect(pdfTitle(name)).toBe(title));
 });
 
 describe('the pages being collected', () => {

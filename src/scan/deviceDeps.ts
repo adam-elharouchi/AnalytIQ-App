@@ -4,7 +4,9 @@ import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
-import { toHex, type UploadDeps } from './upload';
+import { clearInbox } from '@/lib/pageFiles';
+
+import { toHex, type PdfDeps, type UploadDeps } from './upload';
 
 /**
  * Long edge in pixels. A phone photo is ~4000px; 2000px keeps small slide
@@ -13,7 +15,7 @@ import { toHex, type UploadDeps } from './upload';
 const MAX_EDGE = 2000;
 const JPEG_QUALITY = 0.8;
 
-export const deviceUploadDeps: UploadDeps = {
+export const deviceUploadDeps: UploadDeps & PdfDeps = {
   async prepare(uri) {
     const ctx = ImageManipulator.manipulate(uri);
     const probe = await ctx.renderAsync();
@@ -36,5 +38,19 @@ export const deviceUploadDeps: UploadDeps = {
     // expo/fetch accepts a File as the body.
     const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: new File(fileUri) });
     if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+  },
+  pdfForm(uri) {
+    const form = new FormData();
+    // Expo's fetch sends a File in a form as the file itself.
+    form.append('file', new File(uri) as unknown as Blob);
+    return form;
+  },
+  discard(uri) {
+    try {
+      new File(uri).delete();
+    } catch {
+      // Only tidying: signing out clears the folder too (lib/pageFiles).
+    }
+    clearInbox();
   },
 };

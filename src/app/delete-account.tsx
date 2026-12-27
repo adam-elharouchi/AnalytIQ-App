@@ -14,13 +14,14 @@ import { wipeThisPhone } from '@/auth/wipe';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
+import { clearPageFiles } from '@/lib/pageFiles';
 import { clearOfflineCache } from '@/offline/cache';
 import { forgetReminders } from '@/reminders';
 import { offlineStore } from '@/review/sqliteStore';
 import { color, size, space } from '@/theme/tokens';
 
 const GOES = [
-  'Every scan, and the photos of your pages',
+  'Every scan, with its photos and PDFs',
   'Your cards, practice questions and answers',
   'Your solutions and your review history',
   'Your account, so you can no longer sign in',
@@ -51,6 +52,7 @@ export default function DeleteAccount() {
             wipeThisPhone({
               clearReviews: () => offlineStore().clear(),
               clearSaved: clearOfflineCache,
+              clearPageFiles,
               forgetReminders,
             }),
           signOut,
