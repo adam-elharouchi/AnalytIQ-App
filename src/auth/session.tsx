@@ -32,10 +32,13 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({
   client,
   store,
+  beforeRestore,
   children,
 }: {
   client: ApiClient;
   store: TokenStore;
+  /** Runs to the end before the saved session is read. Must not throw. */
+  beforeRestore?: () => Promise<void>;
   children: ReactNode;
 }) {
   const [status, setStatus] = useState<SessionStatus>('loading');
@@ -59,6 +62,7 @@ export function SessionProvider({
   useEffect(() => {
     let alive = true;
     (async () => {
+      await beforeRestore?.();
       const [tokens, saved] = await Promise.all([store.getTokens(), store.getUser()]);
       if (!alive) return;
       if (tokens && saved) {
@@ -79,7 +83,7 @@ export function SessionProvider({
     return () => {
       alive = false;
     };
-  }, [calls, store]);
+  }, [calls, store, beforeRestore]);
 
   const adopt = useCallback(
     async (r: SessionResponse) => {
