@@ -26,6 +26,9 @@ export default function ResetPassword() {
   );
   const [done, setDone] = useState(false);
 
+  // Signed in already, /sign-in is closed and the router ignores a move to it.
+  const leave = () => router.replace(status === 'signedIn' ? '/' : '/sign-in');
+
   async function submit() {
     setError(null);
     if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters.`);
@@ -47,7 +50,7 @@ export default function ResetPassword() {
     <AuthLayout
       windowTitle="new_password"
       tagline={email ? String(email) : undefined}
-      footer={done ? undefined : <TextLink label="Back to sign in" onPress={() => router.replace('/sign-in')} />}>
+      footer={done ? undefined : <TextLink label="Back to sign in" onPress={leave} />}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? (
         <>

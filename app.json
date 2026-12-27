@@ -141,7 +141,8 @@
         {
           "color": "#2569f4"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

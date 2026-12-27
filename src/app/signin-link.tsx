@@ -16,7 +16,7 @@ import { color, size, space } from '@/theme/tokens';
 
 export default function SignInLink() {
   const { token } = useLocalSearchParams<{ token?: string }>();
-  const { consumeMagicLink } = useSession();
+  const { consumeMagicLink, status } = useSession();
   const [error, setError] = useState<string | null>(
     token ? null : 'That sign-in link is incomplete. Request a new one from the sign-in screen.',
   );
@@ -36,7 +36,8 @@ export default function SignInLink() {
       {error ? (
         <>
           <Notice tone="error">{error}</Notice>
-          <Button label="Back to sign in" onPress={() => router.replace('/sign-in')} />
+          {/* Signed in already, /sign-in is closed and the router ignores a move to it. */}
+          <Button label="Back to sign in" onPress={() => router.replace(status === 'signedIn' ? '/' : '/sign-in')} />
         </>
       ) : (
         <View style={styles.waiting} accessibilityLiveRegion="polite">
