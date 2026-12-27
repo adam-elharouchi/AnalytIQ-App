@@ -68,6 +68,10 @@ __tests__/          Jest (jest-expo)
 - **A session ends only on a definite "no".** A refused refresh token
   (401/403) signs the student out. A 5xx or a dropped connection does
   not.
+- **Deleting the app signs the student out.** iOS keeps the Keychain when
+  an app is deleted, so the first launch of a new install clears it
+  (`src/auth/reinstall.ts`, D-074). It tells an update from a reinstall by
+  the tables in `analytiq.db`: never rename that file.
 - **One refresh at a time.** The server rotates refresh tokens, so
   spending one twice would sign the student out.
 - **Brand blue `#2569f4` is for fills only.** As text it fails WCAG AA

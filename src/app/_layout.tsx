@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
+import { clearAfterReinstall } from '@/auth/reinstall';
 import { SessionProvider, useSession } from '@/auth/session';
 import { secureTokenStore } from '@/auth/tokenStore';
 import { UpdateRequiredScreen } from '@/components/UpdateRequiredScreen';
@@ -32,7 +33,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }}>
       <SafeAreaProvider>
         <ThemeProvider value={theme}>
-          <SessionProvider client={api} store={secureTokenStore}>
+          <SessionProvider client={api} store={secureTokenStore} beforeRestore={clearAfterReinstall}>
             <StatusBar style="light" />
             <RootNavigator />
           </SessionProvider>

@@ -5,6 +5,9 @@
  * Card text lives here, not in the Keychain: it is the student's own study
  * material, not a credential. It is cleared on sign-out so the next person
  * to sign in on this phone never sees it.
+ *
+ * auth/reinstall.ts reads this file's tables to tell an update from a
+ * reinstall: renaming the file would sign every student out.
  */
 import * as SQLite from 'expo-sqlite';
 

@@ -32,6 +32,14 @@ jest.mock('@/api', () => ({
 // Decoration, and the router's test kit swaps out the animation library it needs.
 jest.mock('@/components/FloatingWindows', () => ({ FloatingWindows: () => null }));
 jest.mock('@/sync/useForegroundSync', () => ({ useForegroundSync: () => undefined }));
+// Slow on purpose: the session must not be read until this has finished.
+let mockReinstalled = false;
+jest.mock('@/auth/reinstall', () => ({
+  clearAfterReinstall: async () => {
+    await new Promise((done) => setTimeout(done, 20));
+    if (mockReinstalled) await jest.requireMock('@/auth/tokenStore').secureTokenStore.clear();
+  },
+}));
 jest.mock('@/auth/tokenStore', () => ({
   secureTokenStore: {
     getTokens: async () => mockStore.tokens,
@@ -96,9 +104,18 @@ const signedIn = () => {
 beforeEach(() => {
   mockStore.tokens = null;
   mockStore.user = null;
+  mockReinstalled = false;
   mockFetch.mockImplementation(async (url: string) =>
     (answers[url.replace('https://api.test', '')] ?? (() => json(404, {})))(),
   );
+});
+
+it('a reinstalled app opens on sign in, whoever was signed in before', async () => {
+  signedIn();
+  mockReinstalled = true;
+  await open('/');
+  expect(await screen.findByText('Create an account')).toBeTruthy();
+  expect(screen.queryByText('HOME')).toBeNull();
 });
 
 it('a tapped sign-in link ends on Home', async () => {
